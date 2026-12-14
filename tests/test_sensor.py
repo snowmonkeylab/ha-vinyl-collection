@@ -77,6 +77,29 @@ async def test_none_genre_in_stored_record_is_unknown(hass, entry):
     assert _by_genre(hass) == {"Unknown": 2}
 
 
+async def test_sorted_by_count_highest_first(hass, entry):
+    await _add(hass, "A", "Soul")
+    await _add(hass, "B", "Rock")
+    await _add(hass, "C", "Jazz")
+    await _add(hass, "D", "Jazz")
+    await _add(hass, "E", "Jazz")
+    await _add(hass, "F", "Rock")
+    await _add(hass, "G", "Funk")
+    # Highest count first; ties keep first-seen order (Soul before Funk).
+    assert list(_by_genre(hass).items()) == [
+        ("Jazz", 3), ("Rock", 2), ("Soul", 1), ("Funk", 1)
+    ]
+
+
+async def test_order_updates_when_counts_change(hass, entry):
+    first = await _add(hass, "A", "Jazz")
+    await _add(hass, "B", "Jazz")
+    await _add(hass, "C", "Rock")
+    assert list(_by_genre(hass)) == ["Jazz", "Rock"]
+    await _call(hass, "update_record", {"record_id": first["record_id"], "genre": "Rock"})
+    assert list(_by_genre(hass)) == ["Rock", "Jazz"]
+
+
 async def test_case_and_whitespace_merged(hass, entry):
     await _add(hass, "A", "Hip Hop")
     await _add(hass, "B", "hip hop")

@@ -84,7 +84,8 @@ class VinylCollectionCountSensor(_VinylSensorBase):
 
         Genres differing only in case or surrounding whitespace are merged and
         shown with the first-seen spelling. Records without a genre count as
-        "Unknown".
+        "Unknown". Genres are ordered by count, highest first; ties keep
+        first-seen order.
         """
         counts: dict[str, int] = {}
         display: dict[str, str] = {}
@@ -95,7 +96,7 @@ class VinylCollectionCountSensor(_VinylSensorBase):
             key = genre.casefold()
             name = display.setdefault(key, genre)
             counts[name] = counts.get(name, 0) + 1
-        return counts
+        return dict(sorted(counts.items(), key=lambda item: item[1], reverse=True))
 
 
 class VinylCollectionWishlistSensor(_VinylSensorBase):

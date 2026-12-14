@@ -7,8 +7,10 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.sensor import SensorEntity
 
-from .const import DOMAIN
+from .const import ATTR_GENRE, ATTR_IS_WISHLIST, DOMAIN
 from .store import VinylCollectionStore
+
+UNKNOWN_GENRE = "Unknown"
 
 
 async def async_setup_entry(
@@ -72,7 +74,28 @@ class VinylCollectionCountSensor(_VinylSensorBase):
 
     @property
     def extra_state_attributes(self) -> dict:
-        return {"total_including_wishlist": self._store.count}
+        return {
+            "total_including_wishlist": self._store.count,
+            "by_genre": self._genre_breakdown(),
+        }
+
+    def _genre_breakdown(self) -> dict[str, int]:
+        """Count collection records per genre.
+
+        Genres differing only in case or surrounding whitespace are merged and
+        shown with the first-seen spelling. Records without a genre count as
+        "Unknown".
+        """
+        counts: dict[str, int] = {}
+        display: dict[str, str] = {}
+        for record in self._store.records.values():
+            if record.get(ATTR_IS_WISHLIST):
+                continue
+            genre = str(record.get(ATTR_GENRE) or "").strip() or UNKNOWN_GENRE
+            key = genre.casefold()
+            name = display.setdefault(key, genre)
+            counts[name] = counts.get(name, 0) + 1
+        return counts
 
 
 class VinylCollectionWishlistSensor(_VinylSensorBase):

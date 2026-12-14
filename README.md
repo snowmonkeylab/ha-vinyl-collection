@@ -94,6 +94,11 @@ Use the search bar to filter across artist, album, label, genre, and catalog num
 | `sensor.vinyl_collection_wish_list` | Number of records on your wish list |
 | `sensor.vinyl_collection_next_buy` | Number of wish list records flagged Next Buy |
 
+The Total Records sensor also has these attributes:
+
+- `total_including_wishlist` — number of records including the wish list
+- `by_genre` — collection records per genre, e.g. `{"Jazz": 12, "Rock": 8, "Unknown": 2}`. Wish list records are excluded, genres differing only in case or surrounding spaces are counted together (shown with the first spelling seen), and records without a genre count as `Unknown`. Use it in templates, e.g. `{{ state_attr('sensor.vinyl_collection_total_records', 'by_genre')['Jazz'] }}`.
+
 ## Services
 
 | Service | Description |

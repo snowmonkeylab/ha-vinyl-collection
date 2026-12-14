@@ -1,0 +1,51 @@
+# Wakes the Claude worker when James reviews one of its PRs.
+#
+# Claude's PRs are made with James's GitHub identity, so GitHub won't let him
+# "Request changes" on them. Any submitted review (a "Comment" review or a
+# single line comment) by the repo owner on a claude/ branch fires the worker.
+#
+# Debounce: each new review cancels the pending wait for the same PR, so a burst
+# of single comments sends one fire about 2 minutes after the last one. For
+# several comments, "Start a review" and submit once.
+#
+# Secrets needed (Settings > Secrets and variables > Actions):
+#   CLAUDE_ROUTINE_FIRE_URL   the scheduled task's Fire URL
+#   CLAUDE_ROUTINE_TOKEN      the scheduled task's API token
+
+name: Claude review bridge
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  fire:
+    if: >-
+      startsWith(github.event.pull_request.head.ref, 'claude/') &&
+      github.event.review.user.login == github.repository_owner &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !contains(github.event.pull_request.labels.*.name, 'claude:hands-off') &&
+      !contains(github.event.review.body, '<!-- claude-worker -->')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wait for more comments
+        run: sleep 120
+      - name: Fire the Claude worker
+        env:
+          FIRE_URL: ${{ secrets.CLAUDE_ROUTINE_FIRE_URL }}
+          TOKEN: ${{ secrets.CLAUDE_ROUTINE_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          curl --fail-with-body -sS -X POST "$FIRE_URL" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "anthropic-beta: experimental-cc-routine-2026-04-01" \
+            -H "anthropic-version: 2023-06-01" \
+            -H "Content-Type: application/json" \
+            -d "{\"text\": \"review-pr:${PR}\"}"

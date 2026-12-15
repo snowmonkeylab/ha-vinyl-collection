@@ -138,6 +138,8 @@ class VinylCollectionCard extends HTMLElement {
     const btn = this.shadowRoot.querySelector("#dialog-save");
     const spinner = this.shadowRoot.querySelector("#save-spinner");
     if (btn) { btn.disabled = on; btn.style.opacity = on ? "0.6" : "1"; }
+    const moveBtn = this.shadowRoot.querySelector("#dialog-to-collection");
+    if (moveBtn) { moveBtn.disabled = on; moveBtn.style.opacity = on ? "0.6" : "1"; }
     if (spinner) spinner.style.display = on ? "inline-block" : "none";
   }
 
@@ -534,6 +536,10 @@ class VinylCollectionCard extends HTMLElement {
       ".toggle-chip ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; }" +
       ".toggle-chip:hover { background: var(--secondary-background-color); }" +
       ".toggle-chip.active { border-color: var(--primary-color); color: var(--primary-color); background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.12); }" +
+      ".modal-status { display: none; flex-wrap: wrap; align-items: center; gap: 8px; }" +
+      ".modal-status .toggle-chip { min-height: 44px; }" +
+      ".status-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--primary-color); color: var(--text-primary-color); background: var(--primary-color); font-size: 13px; font-weight: 500; cursor: default; user-select: none; }" +
+      ".status-pill ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; }" +
       ".section-divider { border: none; border-top: 1px solid var(--divider-color, #ccc); margin: 4px 0; }" +
       ".user-filter { display: none; gap: 6px; align-items: center; flex-shrink: 0; }" +
       ".person-chip { border-radius: 50%; border: 2px solid transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; background: var(--secondary-background-color); color: var(--secondary-text-color); user-select: none; overflow: hidden; flex-shrink: 0; transition: filter 0.2s, border-color 0.2s; filter: grayscale(1) opacity(0.45); }" +
@@ -647,10 +653,12 @@ class VinylCollectionCard extends HTMLElement {
       ".view-tracklist-btn { display: none; align-items: center; gap: 6px; margin-top: 6px; padding: 0; background: none; border: none; cursor: pointer; font-family: inherit; font-size: 13px; line-height: 18px; color: var(--primary-text-color); }" +
       ".view-tracklist-btn ha-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; --mdc-icon-size: 18px; }" +
       ".view-tracklist-btn:hover { opacity: 0.8; }" +
-      ".dialog-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; }" +
+      ".dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; }" +
       ".btn { padding: 0 16px; height: 36px; border-radius: 18px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; border: none; display: inline-flex; align-items: center; }" +
       ".btn-cancel { background: none; color: var(--primary-color); border: 1px solid var(--divider-color, #ccc); }" +
       ".btn-save { background: var(--primary-color); color: var(--text-primary-color, #fff); }" +
+      ".btn-to-collection { display: none; gap: 6px; min-height: 44px; background: none; color: var(--primary-color); border: 1px solid var(--primary-color); }" +
+      ".btn-to-collection ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; }" +
       ".btn-delete-outline { color: var(--error-color, #db4437); border-color: var(--error-color, #db4437); }" +
       ".btn-delete-outline:hover { background: var(--error-color, #db4437); color: #fff; opacity: 1; }" +
       ".btn-delete { background: var(--error-color, #db4437); color: #fff; }" +
@@ -723,6 +731,7 @@ class VinylCollectionCard extends HTMLElement {
       "<div class=\"overlay\" id=\"dialog-overlay\">" +
       "<div class=\"dialog\">" +
       "<div class=\"dialog-header\"><h3 id=\"dialog-title\">Add Record</h3><button type=\"button\" class=\"icon-btn\" id=\"dialog-close-x\" title=\"Close\"><ha-icon icon=\"mdi:close\"></ha-icon></button></div>" +
+      "<div class=\"modal-status\" id=\"modal-status\"><span class=\"status-pill\" id=\"wishlist-pill\"><ha-icon icon=\"mdi:heart\"></ha-icon><span>Wish List</span></span></div>" +
       "<div class=\"discogs-disabled-notice\" id=\"discogs-disabled-notice\">You can enable record search using the Discogs API. To do this, navigate to Settings → Devices &amp; Services → Vinyl Collection → Configure.</div>" +
       "<div id=\"discogs-section\">" +
       "<div class=\"discogs-search-row\">" +
@@ -742,7 +751,7 @@ class VinylCollectionCard extends HTMLElement {
       "</div></div>" +
       "<div><label>Album *</label><input type=\"text\" id=\"f-album\" autocomplete=\"off\"/>" +
       "<button type=\"button\" class=\"view-tracklist-btn\" id=\"view-tracklist-btn\"><ha-icon icon=\"mdi:format-list-numbered\" style=\"width:18px;height:18px;\"></ha-icon>View tracklist</button></div>" +
-      "<div class=\"duplicate-notice\" id=\"duplicate-notice\"><ha-icon icon=\"mdi:information-outline\"></ha-icon><span id=\"duplicate-notice-text\"></span><button type=\"button\" class=\"duplicate-notice-action\" id=\"duplicate-move-btn\">Move to Collection</button></div>" +
+      "<div class=\"duplicate-notice\" id=\"duplicate-notice\"><ha-icon icon=\"mdi:information-outline\"></ha-icon><span id=\"duplicate-notice-text\"></span><button type=\"button\" class=\"duplicate-notice-action\" id=\"duplicate-move-btn\">Add to Collection</button></div>" +
       "<div><label>Year</label><input type=\"number\" id=\"f-year\" min=\"1900\" max=\"2100\"/></div>" +
       "<div><label>Genre</label><select id=\"f-genre-select\"><option value=\"\">--</option>" + this._genreOptions("") + "</select>" +
       "<input type=\"text\" id=\"f-genre-custom\" placeholder=\"Enter genre...\" autocomplete=\"off\" style=\"margin-top:6px;display:none;\"/></div>" +
@@ -755,7 +764,7 @@ class VinylCollectionCard extends HTMLElement {
       "<span class=\"star\" data-v=\"5\">&#9733;</span>" +
       "</div></div>" +
       "<div id=\"owner-section\" style=\"display:none;\"><label>Owner</label><div class=\"owner-chips\" id=\"owner-chips\"></div></div>" +
-      "<div class=\"toggle-row\">" +
+      "<div class=\"toggle-row\" id=\"toggle-row\">" +
       "<button type=\"button\" class=\"toggle-chip\" id=\"toggle-wishlist\" data-icon-on=\"mdi:heart\" data-icon-off=\"mdi:heart-outline\" title=\"Wish List\">" +
       "<ha-icon icon=\"mdi:heart-outline\"></ha-icon><span>Wish List</span></button>" +
       "<button type=\"button\" class=\"toggle-chip\" id=\"toggle-next-buy\" data-icon-on=\"mdi:cart\" data-icon-off=\"mdi:cart-outline\" title=\"Next Buy\" style=\"display:none;\">" +
@@ -789,6 +798,7 @@ class VinylCollectionCard extends HTMLElement {
       "<div class=\"dialog-error\" id=\"dialog-error\"></div>" +
       "<div class=\"dialog-actions\">" +
       "<button class=\"btn btn-cancel btn-delete-outline\" id=\"dialog-delete\">Delete</button>" +
+      "<button type=\"button\" class=\"btn btn-to-collection\" id=\"dialog-to-collection\" aria-label=\"Add this record to your collection\"><ha-icon icon=\"mdi:check-circle-outline\"></ha-icon><span>Add to Collection</span></button>" +
       "<button class=\"btn btn-save\" id=\"dialog-save\">Save<span class=\"spinner-inline\" id=\"save-spinner\"></span></button>" +
       "</div>" +
       "</div>" +
@@ -924,6 +934,7 @@ class VinylCollectionCard extends HTMLElement {
     });
 
     root.querySelector("#dialog-save").addEventListener("click", () => this._onSave());
+    root.querySelector("#dialog-to-collection").addEventListener("click", () => this._onSave(true));
     root.querySelector("#view-tracklist-btn").addEventListener("click", () => {
       if (this._modalRecord && this._modalRecord.record_id) this._openTracklistView(this._modalRecord);
     });
@@ -1012,9 +1023,19 @@ class VinylCollectionCard extends HTMLElement {
 
     this._setChipActive(root.querySelector("#toggle-wishlist"), !!r.is_wishlist);
     this._setChipActive(root.querySelector("#toggle-next-buy"), !!r.is_next_buy);
-    // Owned records can't go back on the wish list; only new records and
-    // existing wish list items get the toggle.
-    root.querySelector("#toggle-wishlist").style.display = (!isEdit || r.is_wishlist) ? "inline-flex" : "none";
+    // New records choose Wish List with the toggle. Existing wish list records
+    // show a Wish List pill (with Next Buy beside it) at the top of the modal
+    // and an "Add to Collection" button instead. Owned records get neither:
+    // they can't go back on the wish list.
+    const editingWishlist = isEdit && !!r.is_wishlist;
+    const modalStatus = root.querySelector("#modal-status");
+    const toggleRow = root.querySelector("#toggle-row");
+    const nextBuyChip = root.querySelector("#toggle-next-buy");
+    if (editingWishlist) modalStatus.appendChild(nextBuyChip);
+    else toggleRow.appendChild(nextBuyChip);
+    modalStatus.style.display = editingWishlist ? "flex" : "none";
+    toggleRow.style.display = isEdit ? "none" : "flex";
+    root.querySelector("#dialog-to-collection").style.display = editingWishlist ? "inline-flex" : "none";
     this._updateNextBuyVisibility();
     root.querySelector("#f-artist").value = r.artist || "";
     root.querySelector("#f-album").value = r.album || "";
@@ -1090,7 +1111,9 @@ class VinylCollectionCard extends HTMLElement {
     });
   }
 
-  _onSave() {
+  // moveToCollection: save the modal's edits and take the record off the wish
+  // list (the modal's "Add to Collection" button).
+  _onSave(moveToCollection = false) {
     const root = this.shadowRoot;
     const artist = root.querySelector("#f-artist").value.trim();
     const album = root.querySelector("#f-album").value.trim();
@@ -1105,7 +1128,7 @@ class VinylCollectionCard extends HTMLElement {
     const data = { artist, album };
     const r = this._modalRecord || {};
     if (r.record_id) data.record_id = r.record_id;
-    data.is_wishlist = root.querySelector("#toggle-wishlist").classList.contains("active");
+    data.is_wishlist = !moveToCollection && root.querySelector("#toggle-wishlist").classList.contains("active");
     data.is_next_buy = data.is_wishlist && root.querySelector("#toggle-next-buy").classList.contains("active");
     if (this._isMultiUser()) {
       data.owned_by = Array.from(root.querySelectorAll("#owner-chips .person-chip.selected"))
@@ -1257,7 +1280,7 @@ class VinylCollectionCard extends HTMLElement {
     const items = [];
     if (rec.is_wishlist) {
       items.push({ action: "next-buy", icon: rec.is_next_buy ? "mdi:cart-off" : "mdi:cart", label: rec.is_next_buy ? "Remove Next Buy" : "Next Buy" });
-      items.push({ action: "to-collection", icon: "mdi:check-circle-outline", label: "Move to Collection" });
+      items.push({ action: "to-collection", icon: "mdi:check-circle-outline", label: "Add to Collection" });
     }
     if (rec.discogs_id) items.push({ action: "tracklist", icon: "mdi:format-list-numbered", label: "Tracklist" });
     if (rec.spotify_uri) items.push({ action: "play", icon: "mdi:spotify", label: "Play", color: "#1DB954" });

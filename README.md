@@ -99,6 +99,10 @@ The Total Records sensor also has these attributes:
 - `total_including_wishlist` — number of records including the wish list
 - `by_genre` — collection records per genre, e.g. `{"Jazz": 12, "Rock": 8, "Unknown": 2}`, sorted by count with the biggest genre first (ties keep the order genres were first added). Wish list records are excluded, genres differing only in case or surrounding spaces are counted together (shown with the first spelling seen), and records without a genre count as `Unknown`. Use it in templates, e.g. `{{ state_attr('sensor.vinyl_collection_total_records', 'by_genre')['Jazz'] }}`.
 
+The Wish List sensor has a matching attribute:
+
+- `by_genre` — wish list records per genre (including records flagged Next Buy), with the same counting, merging and ordering rules as Total Records' `by_genre`. Collection records are excluded, and a record moved to your collection drops out of it. E.g. `{{ state_attr('sensor.vinyl_collection_wish_list', 'by_genre') }}`.
+
 ## Services
 
 | Service | Description |

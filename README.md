@@ -98,6 +98,7 @@ The Total Records sensor also has these attributes:
 
 - `total_including_wishlist` — number of records including the wish list
 - `by_genre` — collection records per genre, e.g. `{"Jazz": 12, "Rock": 8, "Unknown": 2}`, sorted by count with the biggest genre first (ties keep the order genres were first added). Wish list records are excluded, genres differing only in case or surrounding spaces are counted together (shown with the first spelling seen), and records without a genre count as `Unknown`. Use it in templates, e.g. `{{ state_attr('sensor.vinyl_collection_total_records', 'by_genre')['Jazz'] }}`.
+- `by_owner` — collection records per owner, e.g. `{"James": 120, "Sam": 45}`, keyed by each owner's person name in Home Assistant and sorted by count with the biggest first (ties keep the order owners were first seen). Wish list records are excluded. A record owned by several people counts once for each of them, so the totals can add up to more than the sensor's state. Records with no owner count as `Unassigned` (left out when there are none), people with the same name are counted together, and an owner whose person has been deleted shows by ID without the `person.` prefix (e.g. `sam`). Names are looked up when the sensor updates, so renaming a person shows after the next record is added, removed or edited. E.g. `{{ state_attr('sensor.vinyl_collection_total_records', 'by_owner')['James'] }}`.
 
 The Wish List sensor has a matching attribute:
 

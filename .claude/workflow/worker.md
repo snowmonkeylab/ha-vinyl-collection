@@ -97,16 +97,18 @@ Run exactly one mode.
 
 ## C. After a merge
 
-1. For each open issue labelled `claude:blocked` whose `Depends on` issues are now
+1. **Tidy the merged work:** for each issue the merged PR closes (`Closes #N` in its
+   body), remove any `claude:*` labels still on it.
+2. For each open issue labelled `claude:blocked` whose `Depends on` issues are now
    all closed: swap `claude:blocked` for `claude:ready`. (The bridge then fires a
    build for it, so don't build it in this run.)
-2. For each other open PR from a `claude/` branch without `claude:hands-off`, whose
+3. For each other open PR from a `claude/` branch without `claude:hands-off`, whose
    newest commit has the `Claude-Worker: true` trailer: if it now conflicts with `main`
    or is behind, merge `main` into it, resolve conflicts, run `pytest -q` and push. If
    you can't resolve a conflict confidently, comment the conflicting files on the PR
    instead.
-3. Finish with a one-line summary only if something changed; otherwise end with
-   `No action needed.`
+4. Finish with a one-line summary only if step 2 or 3 changed something; label
+   tidying alone ends with `No action needed.`
 
 ## D. Nightly sweep
 

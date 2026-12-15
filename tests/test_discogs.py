@@ -1,6 +1,8 @@
 """Tests for the Discogs lookup, tracklist and collection import."""
 from unittest.mock import patch
 
+import aiohttp
+
 import pytest
 from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -194,3 +196,146 @@ async def test_lookup_api_error(hass, discogs_entry, aioclient_mock):
     aioclient_mock.get("https://api.discogs.com/database/search", status=429)
     with pytest.raises(HomeAssistantError, match="429"):
         await _call(hass, "lookup_discogs", {"query": "x"})
+
+
+RELEASE_URL = "https://api.discogs.com/releases/{}"
+MASTER_URL = "https://api.discogs.com/masters/{}"
+
+
+def _entry_json(artist, title, tracks=(("A1", "Track"),), extra_artists=()):
+    return {
+        "title": title,
+        "artists": [{"name": artist, "join": "&" if extra_artists else ""}]
+        + [{"name": a, "join": ""} for a in extra_artists],
+        "tracklist": [{"type_": "heading", "title": "Side A"}]
+        + [{"type_": "track", "position": p, "title": t, "duration": "3:00"} for p, t in tracks],
+    }
+
+
+async def _legacy_record(hass, artist="Miles Davis", album="Kind of Blue", discogs_id="7"):
+    """A record added before tracklist support: discogs_id but no resource type."""
+    result = await _call(
+        hass, "add_record", {"artist": artist, "album": album, "discogs_id": discogs_id}
+    )
+    return result["record"]["record_id"]
+
+
+def _stored(hass, entry, record_id):
+    return hass.data[DOMAIN][entry.entry_id].records[record_id]
+
+
+async def test_recover_release_match_saves_type_and_tracks(hass, discogs_entry, aioclient_mock):
+    record_id = await _legacy_record(hass)
+    aioclient_mock.get(RELEASE_URL.format(7), json=_entry_json("Miles Davis", "Kind Of Blue",
+                                                              tracks=[("A1", "So What")]))
+    aioclient_mock.get(MASTER_URL.format(7), status=404)
+
+    result = await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+
+    assert result["found"] is True
+    assert result["resource_type"] == "release"
+    assert result["tracks"] == [{"position": "A1", "title": "So What", "duration": "3:00"}]
+    stored = _stored(hass, discogs_entry, record_id)
+    assert stored["discogs_resource_type"] == "release"
+    assert stored["tracks"] == result["tracks"]
+
+    # Later opens are served from the record without calling Discogs again.
+    calls = aioclient_mock.call_count
+    again = await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+    assert again["tracks"] == result["tracks"]
+    assert aioclient_mock.call_count == calls
+
+
+async def test_recover_master_match(hass, discogs_entry, aioclient_mock):
+    record_id = await _legacy_record(hass, "Simon & Garfunkel", "Bookends", "8")
+    aioclient_mock.get(RELEASE_URL.format(8), status=404)
+    aioclient_mock.get(MASTER_URL.format(8), json=_entry_json(
+        "Simon", "Bookends", tracks=[("A1", "Bookends Theme")], extra_artists=["Garfunkel"]))
+
+    result = await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+
+    assert result["found"] is True
+    assert result["resource_type"] == "master"
+    assert _stored(hass, discogs_entry, record_id)["discogs_resource_type"] == "master"
+
+
+async def test_recover_id_collision_picks_the_matching_one(hass, discogs_entry, aioclient_mock):
+    # Imported records keep Discogs' "(2)" suffix and may differ in punctuation/case.
+    record_id = await _legacy_record(hass, "Nirvana (2)", "  nevermind ", "9")
+    aioclient_mock.get(RELEASE_URL.format(9), json=_entry_json("Someone Else", "Other Album",
+                                                              tracks=[("A1", "Wrong")]))
+    aioclient_mock.get(MASTER_URL.format(9), json=_entry_json("Nirvana", "Nevermind.",
+                                                             tracks=[("1", "Breed")]))
+
+    result = await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+
+    assert result["found"] is True
+    assert result["resource_type"] == "master"
+    assert [t["title"] for t in result["tracks"]] == ["Breed"]
+
+
+async def test_recover_neither_matches_saves_nothing(hass, discogs_entry, aioclient_mock):
+    record_id = await _legacy_record(hass)
+    aioclient_mock.get(RELEASE_URL.format(7), json=_entry_json("Other", "Album"))
+    aioclient_mock.get(MASTER_URL.format(7), status=404)
+
+    result = await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+
+    assert result == {"found": False, "reason": "no_match", "tracks": [], "count": 0}
+    stored = _stored(hass, discogs_entry, record_id)
+    assert "discogs_resource_type" not in stored
+    assert "tracks" not in stored
+
+
+async def test_recover_both_match_is_ambiguous(hass, discogs_entry, aioclient_mock):
+    record_id = await _legacy_record(hass)
+    aioclient_mock.get(RELEASE_URL.format(7), json=_entry_json("Miles Davis", "Kind of Blue"))
+    aioclient_mock.get(MASTER_URL.format(7), json=_entry_json("Miles Davis", "Kind of Blue"))
+
+    result = await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+
+    assert result["found"] is False
+    assert result["reason"] == "ambiguous"
+    assert "discogs_resource_type" not in _stored(hass, discogs_entry, record_id)
+
+
+@pytest.mark.parametrize("master_status", [500, 429])
+async def test_recover_discogs_error_saves_nothing(hass, discogs_entry, aioclient_mock, master_status):
+    record_id = await _legacy_record(hass)
+    # Release matches, but the master couldn't be checked: can't rule out a
+    # collision, so nothing is saved.
+    aioclient_mock.get(RELEASE_URL.format(7), json=_entry_json("Miles Davis", "Kind of Blue"))
+    aioclient_mock.get(MASTER_URL.format(7), status=master_status)
+
+    with pytest.raises(HomeAssistantError, match=str(master_status)):
+        await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+    stored = _stored(hass, discogs_entry, record_id)
+    assert "discogs_resource_type" not in stored
+    assert "tracks" not in stored
+
+
+async def test_recover_unreachable_discogs(hass, discogs_entry, aioclient_mock):
+    record_id = await _legacy_record(hass)
+    aioclient_mock.get(RELEASE_URL.format(7), exc=aiohttp.ClientError("boom"))
+    with pytest.raises(HomeAssistantError, match="Failed to reach"):
+        await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+
+
+async def test_recover_refuses_record_with_stored_type(hass, discogs_entry, aioclient_mock):
+    result = await _call(hass, "add_record", {
+        "artist": "A", "album": "B", "discogs_id": "7", "discogs_resource_type": "master",
+    })
+    with pytest.raises(HomeAssistantError, match="already has"):
+        await _call(hass, "recover_discogs_tracks", {"record_id": result["record"]["record_id"]})
+    assert aioclient_mock.call_count == 0
+
+
+async def test_recover_requires_discogs_enabled(hass, aioclient_mock):
+    entry = MockConfigEntry(domain=DOMAIN, data={"name": "V", "discogs_enabled": False})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    record_id = await _legacy_record(hass)
+    with pytest.raises(HomeAssistantError, match="disabled"):
+        await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
+    assert aioclient_mock.call_count == 0

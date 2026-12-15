@@ -68,6 +68,12 @@ During setup and via **Settings → Devices & Services → Vinyl Collection → 
 7. If Spotify is enabled, click **Search Spotify** to link the record — this enables the play button in the table
 8. Click **Add to Collection**
 
+### Viewing a tracklist
+
+For any record linked to Discogs, open it and click **View tracklist** (or use **Tracklist** in the row's menu). The tracklist is fetched from Discogs the first time and saved to the record, so later opens are instant and don't contact Discogs.
+
+Records added before tracklist support don't know whether their Discogs ID is a release or a master, and Discogs reuses the same numbers for both. The first time you open the tracklist for one of these, the integration checks both and uses the one whose artist and album match the record (ignoring case, punctuation and spacing). If exactly one matches, its tracklist is shown and saved. If neither or both match, or Discogs can't be reached, the card says the tracklist couldn't be found automatically and nothing is changed. This needs Discogs to be enabled in the integration options.
+
 ### Wish List
 
 The card has two tabs — **Collection** and **Wish List**. Records marked as wish list items appear only in the Wish List tab, keeping your owned records separate from ones you're looking for.
@@ -113,6 +119,7 @@ The Wish List sensor has a matching attribute:
 | `vinyl_collection.search` | Search the collection; returns `results`, `count`, `exact_match` |
 | `vinyl_collection.lookup_discogs` | Search Discogs for a release; returns metadata and cover art |
 | `vinyl_collection.get_discogs_tracks` | Fetch the tracklist for a Discogs release or master; returns `tracks`, `count` |
+| `vinyl_collection.recover_discogs_tracks` | For a record with a Discogs ID but no stored release/master type, find which one matches its artist and album and save its type and tracklist; returns `found`, `tracks`, `count`, `resource_type` (or `reason`) |
 | `vinyl_collection.import_discogs_collection` | Import your existing Discogs collection, skipping duplicates by Discogs ID; returns `imported`, `skipped_duplicates`, `skipped_non_vinyl`, `skipped_invalid`, `total_found` |
 | `vinyl_collection.get_config` | Returns integration config state |
 

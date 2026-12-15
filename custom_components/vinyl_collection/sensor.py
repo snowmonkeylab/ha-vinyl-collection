@@ -27,6 +27,26 @@ async def async_setup_entry(
     ])
 
 
+def _genre_breakdown(store: VinylCollectionStore, *, wishlist: bool) -> dict[str, int]:
+    """Count records per genre, for either the collection or the wish list.
+
+    Genres differing only in case or surrounding whitespace are merged and
+    shown with the first-seen spelling. Records without a genre count as
+    "Unknown". Genres are ordered by count, highest first; ties keep
+    first-seen order.
+    """
+    counts: dict[str, int] = {}
+    display: dict[str, str] = {}
+    for record in store.records.values():
+        if bool(record.get(ATTR_IS_WISHLIST)) != wishlist:
+            continue
+        genre = str(record.get(ATTR_GENRE) or "").strip() or UNKNOWN_GENRE
+        key = genre.casefold()
+        name = display.setdefault(key, genre)
+        counts[name] = counts.get(name, 0) + 1
+    return dict(sorted(counts.items(), key=lambda item: item[1], reverse=True))
+
+
 class _VinylSensorBase(SensorEntity):
     """Shared base for Vinyl Collection sensors."""
 
@@ -76,27 +96,8 @@ class VinylCollectionCountSensor(_VinylSensorBase):
     def extra_state_attributes(self) -> dict:
         return {
             "total_including_wishlist": self._store.count,
-            "by_genre": self._genre_breakdown(),
+            "by_genre": _genre_breakdown(self._store, wishlist=False),
         }
-
-    def _genre_breakdown(self) -> dict[str, int]:
-        """Count collection records per genre.
-
-        Genres differing only in case or surrounding whitespace are merged and
-        shown with the first-seen spelling. Records without a genre count as
-        "Unknown". Genres are ordered by count, highest first; ties keep
-        first-seen order.
-        """
-        counts: dict[str, int] = {}
-        display: dict[str, str] = {}
-        for record in self._store.records.values():
-            if record.get(ATTR_IS_WISHLIST):
-                continue
-            genre = str(record.get(ATTR_GENRE) or "").strip() or UNKNOWN_GENRE
-            key = genre.casefold()
-            name = display.setdefault(key, genre)
-            counts[name] = counts.get(name, 0) + 1
-        return dict(sorted(counts.items(), key=lambda item: item[1], reverse=True))
 
 
 class VinylCollectionWishlistSensor(_VinylSensorBase):
@@ -112,6 +113,10 @@ class VinylCollectionWishlistSensor(_VinylSensorBase):
     @property
     def native_value(self) -> int:
         return sum(1 for r in self._store.records.values() if r.get("is_wishlist"))
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        return {"by_genre": _genre_breakdown(self._store, wishlist=True)}
 
 
 class VinylCollectionNextBuySensor(_VinylSensorBase):

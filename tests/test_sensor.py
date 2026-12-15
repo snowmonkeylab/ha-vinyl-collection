@@ -5,6 +5,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.vinyl_collection.const import DOMAIN
 
 TOTAL = "sensor.vinyl_collection_total_records"
+WISHLIST = "sensor.vinyl_collection_wish_list"
 
 
 @pytest.fixture
@@ -35,6 +36,10 @@ async def _add(hass, album, genre=None, **extra):
 
 def _by_genre(hass):
     return hass.states.get(TOTAL).attributes["by_genre"]
+
+
+def _wishlist_by_genre(hass):
+    return hass.states.get(WISHLIST).attributes["by_genre"]
 
 
 async def test_empty_collection(hass, entry):
@@ -116,3 +121,79 @@ async def test_updates_on_edit_and_remove(hass, entry):
     assert _by_genre(hass) == {"Rock": 1}
     await _call(hass, "update_record", {"record_id": second["record_id"], "is_wishlist": True})
     assert _by_genre(hass) == {}
+
+
+# --- Wish List sensor by_genre ---
+
+
+async def test_wishlist_empty(hass, entry):
+    await _add(hass, "A", "Jazz")
+    state = hass.states.get(WISHLIST)
+    assert state.state == "0"
+    assert state.attributes["by_genre"] == {}
+
+
+async def test_wishlist_genre_counts_include_next_buy(hass, entry):
+    await _add(hass, "A", "Jazz", is_wishlist=True)
+    await _add(hass, "B", "Jazz", is_wishlist=True, is_next_buy=True)
+    await _add(hass, "C", "Rock", is_wishlist=True, is_next_buy=True)
+    assert _wishlist_by_genre(hass) == {"Jazz": 2, "Rock": 1}
+
+
+async def test_wishlist_excludes_collection(hass, entry):
+    await _add(hass, "A", "Jazz")
+    await _add(hass, "B", "Soul")
+    await _add(hass, "C", "Rock", is_wishlist=True)
+    assert _wishlist_by_genre(hass) == {"Rock": 1}
+    # Total Records' breakdown is unchanged.
+    assert _by_genre(hass) == {"Jazz": 1, "Soul": 1}
+
+
+async def test_wishlist_missing_genre_is_unknown(hass, entry):
+    await _add(hass, "A", is_wishlist=True)
+    await _add(hass, "B", "", is_wishlist=True)
+    await _add(hass, "C", "   ", is_wishlist=True)
+    await _add(hass, "D", "Soul", is_wishlist=True)
+    store = hass.data[DOMAIN][entry.entry_id]
+    store.records["legacy"] = {
+        "record_id": "legacy", "artist": "X", "album": "Y", "genre": None, "is_wishlist": True
+    }
+    hass.bus.async_fire(f"{DOMAIN}_data_updated")
+    await hass.async_block_till_done()
+    assert _wishlist_by_genre(hass) == {"Unknown": 4, "Soul": 1}
+
+
+async def test_wishlist_case_and_whitespace_merged(hass, entry):
+    await _add(hass, "A", "Hip Hop", is_wishlist=True)
+    await _add(hass, "B", "hip hop", is_wishlist=True)
+    await _add(hass, "C", "  HIP HOP ", is_wishlist=True)
+    assert _wishlist_by_genre(hass) == {"Hip Hop": 3}
+
+
+async def test_wishlist_sorted_by_count_highest_first(hass, entry):
+    await _add(hass, "A", "Soul", is_wishlist=True)
+    await _add(hass, "B", "Rock", is_wishlist=True)
+    await _add(hass, "C", "Jazz", is_wishlist=True)
+    await _add(hass, "D", "Jazz", is_wishlist=True)
+    await _add(hass, "E", "Rock", is_wishlist=True)
+    await _add(hass, "F", "Jazz", is_wishlist=True)
+    await _add(hass, "G", "Funk", is_wishlist=True)
+    assert list(_wishlist_by_genre(hass).items()) == [
+        ("Jazz", 3), ("Rock", 2), ("Soul", 1), ("Funk", 1)
+    ]
+
+
+async def test_wishlist_updates_on_edit_remove_and_move(hass, entry):
+    first = await _add(hass, "A", "Jazz", is_wishlist=True)
+    second = await _add(hass, "B", "Rock", is_wishlist=True, is_next_buy=True)
+    third = await _add(hass, "C", "Rock", is_wishlist=True)
+    assert _wishlist_by_genre(hass) == {"Rock": 2, "Jazz": 1}
+    await _call(hass, "update_record", {"record_id": first["record_id"], "genre": "Rock"})
+    assert _wishlist_by_genre(hass) == {"Rock": 3}
+    await _call(hass, "remove_record", {"record_id": third["record_id"]})
+    assert _wishlist_by_genre(hass) == {"Rock": 2}
+    # Move to collection: leaves the wish list breakdown, joins Total Records'.
+    await _call(hass, "update_record", {"record_id": second["record_id"], "is_wishlist": False})
+    assert _wishlist_by_genre(hass) == {"Rock": 1}
+    assert _by_genre(hass) == {"Rock": 1}
+    assert hass.states.get(WISHLIST).state == "1"

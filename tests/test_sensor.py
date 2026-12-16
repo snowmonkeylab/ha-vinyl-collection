@@ -197,3 +197,106 @@ async def test_wishlist_updates_on_edit_remove_and_move(hass, entry):
     assert _wishlist_by_genre(hass) == {"Rock": 1}
     assert _by_genre(hass) == {"Rock": 1}
     assert hass.states.get(WISHLIST).state == "1"
+
+
+# --- Total Records by_owner ---
+
+
+def _by_owner(hass):
+    return hass.states.get(TOTAL).attributes["by_owner"]
+
+
+def _person(hass, object_id, name):
+    hass.states.async_set(f"person.{object_id}", "home", {"friendly_name": name})
+
+
+async def test_owner_empty(hass, entry):
+    assert _by_owner(hass) == {}
+
+
+async def test_owner_uses_friendly_name(hass, entry):
+    _person(hass, "james", "James")
+    _person(hass, "sam", "Sam")
+    await _add(hass, "A", owned_by=["person.james"])
+    await _add(hass, "B", owned_by=["person.james"])
+    await _add(hass, "C", owned_by=["person.sam"])
+    assert _by_owner(hass) == {"James": 2, "Sam": 1}
+
+
+async def test_owner_rename_shows_after_next_change(hass, entry):
+    _person(hass, "james", "James")
+    await _add(hass, "A", owned_by=["person.james"])
+    assert _by_owner(hass) == {"James": 1}
+    _person(hass, "james", "Jim")
+    await _add(hass, "B", owned_by=["person.james"])
+    assert _by_owner(hass) == {"Jim": 2}
+
+
+async def test_owner_deleted_person_uses_id(hass, entry):
+    _person(hass, "james", "James")
+    await _add(hass, "A", owned_by=["person.james"])
+    await _add(hass, "B", owned_by=["person.sam"])
+    assert _by_owner(hass) == {"James": 1, "sam": 1}
+
+
+async def test_owner_same_friendly_name_merged(hass, entry):
+    _person(hass, "sam", "Sam")
+    _person(hass, "sam_2", "Sam")
+    await _add(hass, "A", owned_by=["person.sam"])
+    await _add(hass, "B", owned_by=["person.sam_2"])
+    assert _by_owner(hass) == {"Sam": 2}
+
+
+async def test_owner_shared_record_counts_for_each(hass, entry):
+    _person(hass, "james", "James")
+    _person(hass, "sam", "Sam")
+    await _add(hass, "A", owned_by=["person.james", "person.sam"])
+    await _add(hass, "B", owned_by=["person.james"])
+    state = hass.states.get(TOTAL)
+    assert state.state == "2"
+    assert state.attributes["by_owner"] == {"James": 2, "Sam": 1}
+
+
+async def test_owner_unassigned(hass, entry):
+    _person(hass, "james", "James")
+    await _add(hass, "A", owned_by=["person.james"])
+    assert _by_owner(hass) == {"James": 1}  # no Unassigned when 0
+    await _add(hass, "B")
+    await _add(hass, "C", owned_by=[])
+    store = hass.data[DOMAIN][entry.entry_id]
+    store.records["legacy"] = {"record_id": "legacy", "artist": "X", "album": "Y"}
+    store.records["older"] = {"record_id": "older", "artist": "X", "album": "Z", "owned_by": None}
+    hass.bus.async_fire(f"{DOMAIN}_data_updated")
+    await hass.async_block_till_done()
+    assert _by_owner(hass) == {"Unassigned": 4, "James": 1}
+
+
+async def test_owner_wishlist_excluded(hass, entry):
+    _person(hass, "james", "James")
+    _person(hass, "sam", "Sam")
+    await _add(hass, "A", owned_by=["person.james"])
+    await _add(hass, "B", owned_by=["person.sam"], is_wishlist=True)
+    await _add(hass, "C", is_wishlist=True)
+    assert _by_owner(hass) == {"James": 1}
+
+
+async def test_owner_sorted_by_count_highest_first(hass, entry):
+    for object_id, name in [("a", "Ann"), ("b", "Ben"), ("c", "Cat")]:
+        _person(hass, object_id, name)
+    await _add(hass, "A", owned_by=["person.a"])
+    await _add(hass, "B", owned_by=["person.b"])
+    await _add(hass, "C", owned_by=["person.c"])
+    await _add(hass, "D", owned_by=["person.c"])
+    # Highest count first; ties keep first-seen order.
+    assert list(_by_owner(hass).items()) == [("Cat", 2), ("Ann", 1), ("Ben", 1)]
+
+
+async def test_owner_updates_on_edit_and_remove(hass, entry):
+    _person(hass, "james", "James")
+    _person(hass, "sam", "Sam")
+    first = await _add(hass, "A", owned_by=["person.james"])
+    await _add(hass, "B", owned_by=["person.sam"])
+    await _call(hass, "update_record", {"record_id": first["record_id"], "owned_by": ["person.sam"]})
+    assert _by_owner(hass) == {"Sam": 2}
+    await _call(hass, "remove_record", {"record_id": first["record_id"]})
+    assert _by_owner(hass) == {"Sam": 1}

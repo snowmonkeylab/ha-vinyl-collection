@@ -7,10 +7,11 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.components.sensor import SensorEntity
 
-from .const import ATTR_GENRE, ATTR_IS_WISHLIST, DOMAIN
+from .const import ATTR_GENRE, ATTR_IS_WISHLIST, ATTR_OWNED_BY, DOMAIN
 from .store import VinylCollectionStore
 
 UNKNOWN_GENRE = "Unknown"
+UNASSIGNED_OWNER = "Unassigned"
 
 
 async def async_setup_entry(
@@ -44,6 +45,36 @@ def _genre_breakdown(store: VinylCollectionStore, *, wishlist: bool) -> dict[str
         key = genre.casefold()
         name = display.setdefault(key, genre)
         counts[name] = counts.get(name, 0) + 1
+    return dict(sorted(counts.items(), key=lambda item: item[1], reverse=True))
+
+
+def _owner_name(hass: HomeAssistant, owner_id: str) -> str:
+    """Return the friendly name for an owner's person entity.
+
+    Falls back to the ID without its ``person.`` prefix when the entity no
+    longer exists or has no friendly name.
+    """
+    state = hass.states.get(owner_id)
+    name = state.attributes.get("friendly_name") if state else None
+    return str(name).strip() if name and str(name).strip() else owner_id.removeprefix("person.")
+
+
+def _owner_breakdown(hass: HomeAssistant, store: VinylCollectionStore) -> dict[str, int]:
+    """Count collection records per owner, keyed by the owner's friendly name.
+
+    Wish list records are excluded. A record owned by several people counts
+    once for each of them; owners sharing a friendly name are merged. Records
+    with no owner count as "Unassigned". Owners are ordered by count, highest
+    first; ties keep first-seen order.
+    """
+    counts: dict[str, int] = {}
+    for record in store.records.values():
+        if record.get(ATTR_IS_WISHLIST):
+            continue
+        owners = [str(o).strip() for o in record.get(ATTR_OWNED_BY) or []]
+        names = {_owner_name(hass, o): None for o in owners if o}
+        for name in names or (UNASSIGNED_OWNER,):
+            counts[name] = counts.get(name, 0) + 1
     return dict(sorted(counts.items(), key=lambda item: item[1], reverse=True))
 
 
@@ -97,6 +128,7 @@ class VinylCollectionCountSensor(_VinylSensorBase):
         return {
             "total_including_wishlist": self._store.count,
             "by_genre": _genre_breakdown(self._store, wishlist=False),
+            "by_owner": _owner_breakdown(self._hass, self._store),
         }
 
 

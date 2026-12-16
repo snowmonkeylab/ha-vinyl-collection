@@ -44,6 +44,7 @@ class VinylCollectionCard extends HTMLElement {
     this._spotifySearchTimeout = null;
     this._spotifyEnabled = null;
     this._playPickerRecord = null;
+    this._tracklistToken = 0;
   }
 
   setConfig(config) { this._config = config || {}; }
@@ -633,6 +634,14 @@ class VinylCollectionCard extends HTMLElement {
       ".track-title { flex: 1; }" +
       ".track-duration { color: var(--secondary-text-color); font-size: 12px; }" +
       ".tracks-btn { font-size: 11px; padding: 2px 8px; border-radius: 10px; border: 1px solid var(--divider-color, #ccc); background: none; color: var(--secondary-text-color); cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; }" +
+      ".link-note { padding: 12px 0 8px; color: var(--secondary-text-color); font-size: 13px; line-height: 1.5; }" +
+      ".link-search-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }" +
+      ".link-search-row input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--divider-color, #ccc); background: var(--input-fill-color, var(--secondary-background-color, #f5f5f5)); color: var(--primary-text-color); font-size: 14px; font-family: inherit; outline: none; }" +
+      ".link-search-row input:focus { border-color: var(--primary-color); }" +
+      ".link-search-btn { font-size: 12px; padding: 4px 12px; border-radius: 14px; border: 1px solid var(--primary-color); background: none; color: var(--primary-color); cursor: pointer; font-family: inherit; white-space: nowrap; flex-shrink: 0; }" +
+      ".link-search-btn:hover { opacity: 0.8; }" +
+      ".link-results { border: 1px solid var(--divider-color, #ccc); border-radius: 8px; overflow-y: auto; max-height: 300px; }" +
+      ".link-status { display: flex; align-items: center; gap: 8px; padding: 12px; color: var(--secondary-text-color); font-size: 13px; }" +
       ".tracks-btn:hover { color: var(--primary-text-color); border-color: var(--primary-text-color); }" +
       ".cover-preview { display: none; }" +
       ".cover-and-fields { display: flex; gap: 14px; align-items: flex-start; }" +
@@ -980,7 +989,7 @@ class VinylCollectionCard extends HTMLElement {
     root.querySelector("#dialog-save").childNodes[0].textContent = isEdit ? "Save Changes" : "Add to Collection";
     root.querySelector("#dialog-error").style.display = "none";
     root.querySelector("#dialog-delete").style.display = isEdit ? "inline-flex" : "none";
-    root.querySelector("#view-tracklist-btn").style.display = (isEdit && r.discogs_id) ? "inline-flex" : "none";
+    root.querySelector("#view-tracklist-btn").style.display = isEdit ? "inline-flex" : "none";
     root.querySelector("#artist-suggestions").style.display = "none";
     clearTimeout(this._duplicateCheckTimeout);
     this._duplicateCheckToken++;
@@ -1282,7 +1291,8 @@ class VinylCollectionCard extends HTMLElement {
       items.push({ action: "next-buy", icon: rec.is_next_buy ? "mdi:cart-off" : "mdi:cart", label: rec.is_next_buy ? "Remove Next Buy" : "Next Buy" });
       items.push({ action: "to-collection", icon: "mdi:check-circle-outline", label: "Add to Collection" });
     }
-    if (rec.discogs_id) items.push({ action: "tracklist", icon: "mdi:format-list-numbered", label: "Tracklist" });
+    // Every record gets Tracklist: unlinked ones can be linked from there.
+    items.push({ action: "tracklist", icon: "mdi:format-list-numbered", label: "Tracklist" });
     if (rec.spotify_uri) items.push({ action: "play", icon: "mdi:spotify", label: "Play", color: "#1DB954" });
     items.push({ action: "delete", icon: "mdi:delete", label: "Delete", danger: true });
     return items;
@@ -1582,8 +1592,11 @@ class VinylCollectionCard extends HTMLElement {
   _openTracklistView(record) {
     const overlay = this.shadowRoot.querySelector("#tracklist-overlay");
     overlay.classList.add("open");
+    // The overlay is shared between records: a slow Discogs call for one
+    // record mustn't write into the view after another one was opened.
+    const token = ++this._tracklistToken;
     return this._loadTracks(record, this.shadowRoot.querySelector("#tracklist-body"),
-      () => overlay.classList.contains("open"), true);
+      () => overlay.classList.contains("open") && token === this._tracklistToken, true);
   }
 
   async _loadTracks(record, body, isActive, withHeader) {
@@ -1592,6 +1605,10 @@ class VinylCollectionCard extends HTMLElement {
     if (record.tracks && record.tracks.length) {
       body.innerHTML = head + this._tracklistRowsHTML(record.tracks);
       return;
+    }
+
+    if (!record.discogs_id) {
+      return this._renderLinkSearch(record, body, isActive, head);
     }
 
     if (!record.discogs_resource_type) {
@@ -1656,7 +1673,9 @@ class VinylCollectionCard extends HTMLElement {
         record.tracks = r.tracks || [];
         html = this._tracklistRowsHTML(record.tracks);
       } else {
-        html = note("The tracklist for this record couldn't be found automatically on Discogs.");
+        // No unambiguous match for the stored ID: let the user pick it.
+        if (isActive()) this._renderLinkSearch(record, body, isActive, head);
+        return;
       }
     } catch (e) {
       html = (e && /disabled/i.test(e.message || ""))
@@ -1665,6 +1684,133 @@ class VinylCollectionCard extends HTMLElement {
     }
 
     if (isActive()) body.innerHTML = head + html;
+  }
+
+  // Shown in the tracklist view for a record with no Discogs ID, or whose
+  // legacy ID couldn't be recovered: search Discogs and let the user pick
+  // the release. Nothing is saved until a result is picked.
+  _renderLinkSearch(record, body, isActive, head) {
+    const intro = "<div class=\"link-note\">This record isn't linked to Discogs yet.";
+    if (!this._discogsEnabled || !this._hasDiscogsToken) {
+      body.innerHTML = head + intro +
+        " To search for it, Discogs needs to be set up in the integration settings (Settings → Devices &amp; Services → Vinyl Collection → Configure).</div>";
+      return;
+    }
+
+    const query = [record.artist, record.album].filter(Boolean).join(" ");
+    body.innerHTML = head + intro + " Search Discogs and pick the right release to get its tracklist.</div>" +
+      "<div class=\"link-search-row\">" +
+      "<input type=\"text\" class=\"link-search-input\" autocomplete=\"off\" placeholder=\"Search Discogs\" value=\"" + this._esc(query) + "\"/>" +
+      "<button type=\"button\" class=\"link-search-btn\">Search</button>" +
+      "</div>" +
+      "<div class=\"link-results\"></div>";
+
+    const input = body.querySelector(".link-search-input");
+    const results = body.querySelector(".link-results");
+    const run = () => this._linkSearch(record, body, results, input.value.trim(), isActive, head);
+    body.querySelector(".link-search-btn").addEventListener("click", run);
+    input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); run(); } });
+    run();
+  }
+
+  async _linkSearch(record, body, container, query, isActive, head) {
+    const status = (html, spinner) =>
+      "<div class=\"link-status\">" +
+      (spinner ? "<div class=\"spinner\" style=\"width:16px;height:16px;border-width:2px;\"></div>" : "") +
+      html + "</div>";
+    if (!query) {
+      container.innerHTML = status("Enter an artist and album to search for.");
+      return;
+    }
+    const searchToken = (this._linkSearchToken = (this._linkSearchToken || 0) + 1);
+    const current = () => isActive() && searchToken === this._linkSearchToken;
+    container.innerHTML = status("Searching Discogs...", true);
+
+    let results;
+    try {
+      const r = await this._call("lookup_discogs", { query });
+      results = r.response.results || [];
+    } catch (e) {
+      if (current()) {
+        container.innerHTML = status("Discogs search failed" + (e && e.message ? ": " + this._esc(e.message) : "") + ". Try again or change the search.");
+      }
+      return;
+    }
+    if (!current()) return;
+
+    if (results.length === 0) {
+      container.innerHTML = status("No vinyl releases found on Discogs. Try a different search.");
+      return;
+    }
+
+    container.innerHTML = results.map((r, i) =>
+      "<div class=\"discogs-result\" data-index=\"" + i + "\">" +
+      "<div class=\"discogs-thumb\">" + this._coverHTML(r.cover_url, 48) + "</div>" +
+      "<div class=\"discogs-info\">" +
+      "<div class=\"discogs-title\">" + this._esc(r.artist) + " - " + this._esc(r.album) + "</div>" +
+      "<div class=\"discogs-meta\">" +
+      (r.year ? r.year + " " : "") +
+      (r.format ? "&bull; " + this._esc(r.format) + " " : "") +
+      (r.label ? "&bull; " + this._esc(r.label) + " " : "") +
+      (r.country ? "&bull; " + this._esc(r.country) : "") +
+      "</div>" +
+      "</div>" +
+      "</div>"
+    ).join("");
+    container.querySelectorAll(".discogs-result").forEach(el => {
+      el.addEventListener("click", () =>
+        this._linkRecord(record, results[parseInt(el.dataset.index)], body, container, isActive, head));
+    });
+  }
+
+  async _linkRecord(record, result, body, container, isActive, head) {
+    this._linkSearchToken = (this._linkSearchToken || 0) + 1;  // drop any in-flight search
+    container.innerHTML = "<div class=\"link-status\"><div class=\"spinner\" style=\"width:16px;height:16px;border-width:2px;\"></div>Linking to Discogs...</div>";
+    let resp;
+    try {
+      resp = await this._call("link_discogs_release", {
+        record_id: record.record_id,
+        discogs_id: result.discogs_id,
+        resource_type: result.resource_type || "release",
+      });
+    } catch (e) {
+      if (isActive()) {
+        container.innerHTML = "<div class=\"link-status\">Couldn't link this release" +
+          (e && e.message ? ": " + this._esc(e.message) : "") + ". Pick another result or search again.</div>";
+      }
+      return;
+    }
+
+    const updated = resp.response.record || {};
+    Object.assign(record, updated);
+    this._syncModalAfterLink(record);
+    if (isActive()) body.innerHTML = this._tracklistHeaderHTML(record) + this._tracklistRowsHTML(record.tracks || []);
+    const q = this.shadowRoot.querySelector("#search-input").value;
+    this._search(q);
+  }
+
+  // If the edit modal for this record is open underneath, bring the fields
+  // linking may have filled into it, so saving the modal doesn't send the
+  // old (or no) Discogs ID back.
+  _syncModalAfterLink(record) {
+    const m = this._modalRecord;
+    if (!m || m.record_id !== record.record_id) return;
+    if (m !== record) Object.assign(m, record);
+    const root = this.shadowRoot;
+    const fill = (sel, value) => {
+      const el = root.querySelector(sel);
+      if (el && !el.value && value != null) el.value = value;
+    };
+    root.querySelector("#f-discogs-id").value = record.discogs_id || "";
+    root.querySelector("#f-discogs-resource-type").value = record.discogs_resource_type || "";
+    fill("#f-year", record.year);
+    fill("#f-label", record.label);
+    fill("#f-catalog-number", record.catalog_number);
+    fill("#f-cover-url", record.cover_url);
+    if (!this._selectedCoverUrl && record.cover_url) {
+      this._selectedCoverUrl = record.cover_url;
+      this._renderCoverPreview();
+    }
   }
 
   _closeTracklistView() {

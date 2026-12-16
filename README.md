@@ -70,9 +70,13 @@ During setup and via **Settings → Devices & Services → Vinyl Collection → 
 
 ### Viewing a tracklist
 
-For any record linked to Discogs, open it and click **View tracklist** (or use **Tracklist** in the row's menu). The tracklist is fetched from Discogs the first time and saved to the record, so later opens are instant and don't contact Discogs.
+For any record, open it and click **View tracklist** (or use **Tracklist** in the row's menu). The tracklist is fetched from Discogs the first time and saved to the record, so later opens are instant and don't contact Discogs.
 
-Records added before tracklist support don't know whether their Discogs ID is a release or a master, and Discogs reuses the same numbers for both. The first time you open the tracklist for one of these, the integration checks both and uses the one whose artist and album match the record (ignoring case, punctuation and spacing). If exactly one matches, its tracklist is shown and saved. If neither or both match, or Discogs can't be reached, the card says the tracklist couldn't be found automatically and nothing is changed. This needs Discogs to be enabled in the integration options.
+Records added before tracklist support don't know whether their Discogs ID is a release or a master, and Discogs reuses the same numbers for both. The first time you open the tracklist for one of these, the integration checks both and uses the one whose artist and album match the record (ignoring case, punctuation and spacing). If exactly one matches, its tracklist is shown and saved. If neither or both match, the card offers a Discogs search instead (see below). If Discogs can't be reached, the card says the tracklist couldn't be found automatically and nothing is changed. This needs Discogs to be enabled in the integration options.
+
+#### Linking a record to Discogs
+
+Records added by hand (or whose old Discogs ID couldn't be matched) aren't linked to Discogs. Their tracklist view says so and shows a Discogs search, pre-filled with the record's artist and album and run straight away. Edit the search and press **Search** (or Enter) to try again. Pick the right release from the results (vinyl only) to link it: its Discogs ID, type and tracklist are saved to the record and the tracklist is shown. Linking also fills in the cover, year, label and catalog number, but only where the record doesn't have them already. It never changes the artist, album, genre, rating, owners or wish-list state. Nothing is saved until you pick a result. This needs Discogs to be enabled with a token in the integration options; without that, the view says Discogs needs to be set up.
 
 ### Wish List
 
@@ -121,6 +125,7 @@ The Wish List sensor has a matching attribute:
 | `vinyl_collection.lookup_discogs` | Search Discogs for a release; returns metadata and cover art |
 | `vinyl_collection.get_discogs_tracks` | Fetch the tracklist for a Discogs release or master; returns `tracks`, `count` |
 | `vinyl_collection.recover_discogs_tracks` | For a record with a Discogs ID but no stored release/master type, find which one matches its artist and album and save its type and tracklist; returns `found`, `tracks`, `count`, `resource_type` (or `reason`) |
+| `vinyl_collection.link_discogs_release` | Link a record that has no Discogs ID (or an unrecoverable one) to a Discogs release or master; saves its ID, type and tracklist and fills in only empty cover, year, label and catalog number; returns `record`, `resource_type`, `tracks`, `count` |
 | `vinyl_collection.import_discogs_collection` | Import your existing Discogs collection, skipping duplicates by Discogs ID; returns `imported`, `skipped_duplicates`, `skipped_non_vinyl`, `skipped_invalid`, `total_found` |
 | `vinyl_collection.get_config` | Returns integration config state |
 

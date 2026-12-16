@@ -47,6 +47,7 @@ from .const import (
     SERVICE_GET_CONFIG,
     SERVICE_GET_DISCOGS_TRACKS,
     SERVICE_IMPORT_DISCOGS_COLLECTION,
+    SERVICE_LINK_DISCOGS_RELEASE,
     SERVICE_LOOKUP_DISCOGS,
     SERVICE_RECOVER_DISCOGS_TRACKS,
     SERVICE_REMOVE_RECORD,
@@ -76,6 +77,11 @@ GET_DISCOGS_TRACKS_SCHEMA = vol.Schema({
     vol.Optional("resource_type", default="release"): cv.string,
 })
 RECOVER_DISCOGS_TRACKS_SCHEMA = vol.Schema({vol.Required(ATTR_RECORD_ID): cv.string})
+LINK_DISCOGS_RELEASE_SCHEMA = vol.Schema({
+    vol.Required(ATTR_RECORD_ID): cv.string,
+    vol.Required(ATTR_DISCOGS_ID): cv.string,
+    vol.Required("resource_type"): vol.In(["release", "master"]),
+})
 IMPORT_DISCOGS_COLLECTION_SCHEMA = vol.Schema({})
 
 
@@ -237,6 +243,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 SERVICE_LOOKUP_DISCOGS,
                 SERVICE_GET_DISCOGS_TRACKS,
                 SERVICE_RECOVER_DISCOGS_TRACKS,
+                SERVICE_LINK_DISCOGS_RELEASE,
                 SERVICE_GET_CONFIG,
                 SERVICE_IMPORT_DISCOGS_COLLECTION,
             ):
@@ -423,6 +430,35 @@ def _parse_discogs_tracks(data: dict[str, Any]) -> list[dict[str, str]]:
         for t in data.get("tracklist", [])
         if t.get("type_", "track") == "track"
     ]
+
+
+def _discogs_fill_fields(data: dict[str, Any]) -> dict[str, Any]:
+    """Cover, year, label and catalogue number from a Discogs release/master.
+
+    Only fields Discogs actually has are returned. Masters have no labels.
+    """
+    fields: dict[str, Any] = {}
+    images = data.get("images") or []
+    primary = next((i for i in images if i.get("type") == "primary"), images[0] if images else None)
+    cover_url = primary and (primary.get("uri") or primary.get("uri150"))
+    if cover_url:
+        try:
+            fields[ATTR_COVER_URL] = _valid_cover_url(cover_url)
+        except vol.Invalid:
+            pass  # skip just the cover
+    try:
+        year = int(data.get("year") or 0)
+    except (TypeError, ValueError):
+        year = 0
+    if year > 0:  # Discogs uses 0 for "unknown"
+        fields[ATTR_YEAR] = year
+    labels = data.get("labels") or []
+    if labels:
+        if labels[0].get("name"):
+            fields[ATTR_LABEL] = labels[0]["name"]
+        if labels[0].get("catno"):
+            fields[ATTR_CATALOG_NUMBER] = labels[0]["catno"]
+    return fields
 
 
 _DISCOGS_NAME_SUFFIX = re.compile(r"\s*\(\d+\)\s*$")
@@ -754,6 +790,62 @@ def _register_services(hass: HomeAssistant, entry: ConfigEntry) -> None:
     hass.services.async_register(
         DOMAIN, SERVICE_RECOVER_DISCOGS_TRACKS, handle_recover_discogs_tracks,
         schema=RECOVER_DISCOGS_TRACKS_SCHEMA, supports_response=SupportsResponse.ONLY,
+    )
+
+    async def handle_link_discogs_release(call: ServiceCall) -> ServiceResponse:
+        """Link a record to a Discogs release/master the user picked, and save its tracks.
+
+        For records with no Discogs ID, or whose legacy ID couldn't be
+        recovered by recover_discogs_tracks. Records that already have a
+        Discogs resource type are refused: changing an existing link is out
+        of scope. Only empty cover/year/label/catalogue number fields are
+        filled; artist, album, genre, rating, owners and wish-list state are
+        never touched.
+        """
+        if not _is_discogs_enabled(entry):
+            raise HomeAssistantError("Discogs integration is disabled")
+        record_id = call.data[ATTR_RECORD_ID]
+        record = _store().records.get(record_id)
+        if record is None:
+            raise HomeAssistantError(f"Record not found: {record_id}")
+        if record.get(ATTR_DISCOGS_RESOURCE_TYPE):
+            raise HomeAssistantError("Record is already linked to Discogs")
+
+        discogs_id = call.data[ATTR_DISCOGS_ID]
+        resource_type = call.data["resource_type"]
+        token = _get_discogs_token(entry)
+        headers = {"User-Agent": DISCOGS_USER_AGENT}
+        if token:
+            headers["Authorization"] = f"Discogs token={token}"
+        url = (DISCOGS_MASTER_URL if resource_type == "master" else DISCOGS_RELEASE_URL).format(discogs_id)
+        session = async_get_clientsession(hass)
+        try:
+            async with session.get(url, headers=headers, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                if resp.status != 200:
+                    raise HomeAssistantError(f"Discogs API returned status {resp.status}")
+                data = await resp.json()
+        except aiohttp.ClientError as err:
+            raise HomeAssistantError(f"Failed to reach Discogs API: {err}") from err
+
+        tracks = _parse_discogs_tracks(data)
+        updates: dict[str, Any] = {
+            key: value
+            for key, value in _discogs_fill_fields(data).items()
+            if not record.get(key)
+        }
+        updates.update({
+            ATTR_DISCOGS_ID: discogs_id,
+            ATTR_DISCOGS_RESOURCE_TYPE: resource_type,
+            ATTR_TRACKS: tracks,
+        })
+        updated = await _store().async_update_record(record_id, updates)
+        hass.bus.async_fire(EVENT_RECORD_UPDATED, {"record": updated})
+        _refresh_sensors(hass)
+        return {"record": updated, "resource_type": resource_type, "tracks": tracks, "count": len(tracks)}
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_LINK_DISCOGS_RELEASE, handle_link_discogs_release,
+        schema=LINK_DISCOGS_RELEASE_SCHEMA, supports_response=SupportsResponse.ONLY,
     )
 
     async def handle_import_discogs_collection(call: ServiceCall) -> ServiceResponse:

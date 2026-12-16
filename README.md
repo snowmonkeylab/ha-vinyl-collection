@@ -68,7 +68,7 @@ During setup and via **Settings → Devices & Services → Vinyl Collection → 
 7. If Spotify is enabled, click **Search Spotify** to link the record — this enables the play button in the table
 8. Click **Add to Collection**
 
-The add and edit window is laid out for the screen it's on. On a desktop or tablet it is wider, with short fields side by side, so a typical record fits without scrolling. On a phone the fields stack in one column and scroll, while the title and the Save/Cancel buttons stay in place.
+The add and edit window is laid out for the screen it's on. On a desktop or tablet it is wider, with short fields side by side, so a typical record fits without scrolling. On a phone the fields stack in one column and scroll, while the title and the Save and Delete buttons stay in place.
 
 ### Viewing a tracklist
 

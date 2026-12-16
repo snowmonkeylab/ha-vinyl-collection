@@ -246,6 +246,37 @@ recover_discogs_tracks:
       selector:
         text:
 
+link_discogs_release:
+  name: Link Discogs Release
+  description: >-
+    Link a record that has no Discogs ID (or whose old Discogs ID couldn't be
+    recovered) to a Discogs release or master, for example one picked from
+    lookup_discogs results. Saves the Discogs ID, type and tracklist, and
+    fills in cover, year, label and catalog number only where the record has
+    none. Never changes artist, album, genre, rating, owners or wish-list
+    state. Refused for records already linked with a resource type. Returns
+    record, resource_type, tracks and count.
+  fields:
+    record_id:
+      name: Record ID
+      required: true
+      selector:
+        text:
+    discogs_id:
+      name: Discogs ID
+      required: true
+      selector:
+        text:
+    resource_type:
+      name: Resource Type
+      required: true
+      description: "release or master"
+      selector:
+        select:
+          options:
+            - "release"
+            - "master"
+
 get_config:
   name: Get Config
   description: Returns integration configuration state, including whether Discogs is enabled and a token is set. No outbound calls made.

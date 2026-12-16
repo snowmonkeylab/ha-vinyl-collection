@@ -339,3 +339,150 @@ async def test_recover_requires_discogs_enabled(hass, aioclient_mock):
     with pytest.raises(HomeAssistantError, match="disabled"):
         await _call(hass, "recover_discogs_tracks", {"record_id": record_id})
     assert aioclient_mock.call_count == 0
+
+
+def _release_json(tracks=(("A1", "So What"),), year=1959, labels=None, images=None):
+    return {
+        "title": "Kind of Blue",
+        "year": year,
+        "labels": labels if labels is not None else [{"name": "Columbia", "catno": "CL 1355"}],
+        "images": images if images is not None else [
+            {"type": "secondary", "uri": "https://i.example/back.jpg"},
+            {"type": "primary", "uri": "https://i.example/front.jpg"},
+        ],
+        "tracklist": [{"type_": "heading", "title": "Side A"}]
+        + [{"type_": "track", "position": p, "title": t, "duration": "9:22"} for p, t in tracks],
+    }
+
+
+async def test_link_saves_id_type_tracks_and_fills_empty_fields(hass, discogs_entry, aioclient_mock):
+    result = await _call(hass, "add_record", {"artist": "Miles Davis", "album": "Kind of Blue"})
+    record_id = result["record"]["record_id"]
+    aioclient_mock.get(RELEASE_URL.format(42), json=_release_json())
+
+    result = await _call(hass, "link_discogs_release", {
+        "record_id": record_id, "discogs_id": "42", "resource_type": "release",
+    })
+
+    expected_tracks = [{"position": "A1", "title": "So What", "duration": "9:22"}]
+    assert result["tracks"] == expected_tracks
+    assert result["count"] == 1
+    assert result["resource_type"] == "release"
+    stored = _stored(hass, discogs_entry, record_id)
+    assert stored["discogs_id"] == "42"
+    assert stored["discogs_resource_type"] == "release"
+    assert stored["tracks"] == expected_tracks
+    assert stored["cover_url"] == "https://i.example/front.jpg"
+    assert stored["year"] == 1959
+    assert stored["label"] == "Columbia"
+    assert stored["catalog_number"] == "CL 1355"
+    assert result["record"] == stored
+
+
+async def test_link_master(hass, discogs_entry, aioclient_mock):
+    result = await _call(hass, "add_record", {"artist": "Miles Davis", "album": "Kind of Blue"})
+    record_id = result["record"]["record_id"]
+    aioclient_mock.get(MASTER_URL.format(5), json=_release_json(labels=[], year=0, images=[]))
+
+    await _call(hass, "link_discogs_release", {
+        "record_id": record_id, "discogs_id": "5", "resource_type": "master",
+    })
+
+    stored = _stored(hass, discogs_entry, record_id)
+    assert stored["discogs_resource_type"] == "master"
+    for key in ("year", "label", "catalog_number", "cover_url"):
+        assert key not in stored
+
+
+async def test_link_never_overwrites_existing_fields(hass, discogs_entry, aioclient_mock):
+    original = {
+        "artist": "Miles Davis", "album": "Kind of Blue (Mono)", "year": 1997,
+        "genre": "Modal", "label": "Legacy", "catalog_number": "CK 64935",
+        "cover_url": "https://mine.example/cover.jpg", "rating": 5,
+        "owned_by": ["person.james"],
+    }
+    result = await _call(hass, "add_record", original)
+    record_id = result["record"]["record_id"]
+    aioclient_mock.get(RELEASE_URL.format(42), json=_release_json())
+
+    await _call(hass, "link_discogs_release", {
+        "record_id": record_id, "discogs_id": "42", "resource_type": "release",
+    })
+
+    stored = _stored(hass, discogs_entry, record_id)
+    for key, value in original.items():
+        assert stored[key] == value
+    assert stored["discogs_id"] == "42"
+    assert stored["is_wishlist"] is False
+
+
+async def test_link_wishlist_record_stays_on_wishlist(hass, discogs_entry, aioclient_mock):
+    result = await _call(hass, "add_record", {
+        "artist": "Miles Davis", "album": "Kind of Blue", "is_wishlist": True, "is_next_buy": True,
+    })
+    record_id = result["record"]["record_id"]
+    aioclient_mock.get(RELEASE_URL.format(42), json=_release_json())
+
+    await _call(hass, "link_discogs_release", {
+        "record_id": record_id, "discogs_id": "42", "resource_type": "release",
+    })
+
+    stored = _stored(hass, discogs_entry, record_id)
+    assert stored["is_wishlist"] is True
+    assert stored["is_next_buy"] is True
+    assert stored["discogs_id"] == "42"
+    assert len(stored["tracks"]) == 1
+
+
+async def test_link_replaces_unrecovered_legacy_id(hass, discogs_entry, aioclient_mock):
+    # #64 recovery couldn't match the bare legacy ID: the user picks the right one.
+    record_id = await _legacy_record(hass)
+    aioclient_mock.get(RELEASE_URL.format(42), json=_release_json())
+
+    await _call(hass, "link_discogs_release", {
+        "record_id": record_id, "discogs_id": "42", "resource_type": "release",
+    })
+
+    stored = _stored(hass, discogs_entry, record_id)
+    assert stored["discogs_id"] == "42"
+    assert stored["discogs_resource_type"] == "release"
+
+
+async def test_link_refuses_already_linked_record(hass, discogs_entry, aioclient_mock):
+    result = await _call(hass, "add_record", {
+        "artist": "A", "album": "B", "discogs_id": "7", "discogs_resource_type": "release",
+    })
+    with pytest.raises(HomeAssistantError, match="already linked"):
+        await _call(hass, "link_discogs_release", {
+            "record_id": result["record"]["record_id"], "discogs_id": "42", "resource_type": "release",
+        })
+    assert aioclient_mock.call_count == 0
+
+
+async def test_link_discogs_error_saves_nothing(hass, discogs_entry, aioclient_mock):
+    result = await _call(hass, "add_record", {"artist": "A", "album": "B"})
+    record_id = result["record"]["record_id"]
+    aioclient_mock.get(RELEASE_URL.format(42), status=404)
+
+    with pytest.raises(HomeAssistantError, match="404"):
+        await _call(hass, "link_discogs_release", {
+            "record_id": record_id, "discogs_id": "42", "resource_type": "release",
+        })
+    stored = _stored(hass, discogs_entry, record_id)
+    assert "discogs_id" not in stored
+    assert "tracks" not in stored
+
+
+async def test_link_requires_discogs_enabled(hass, aioclient_mock):
+    entry = MockConfigEntry(domain=DOMAIN, data={"name": "V", "discogs_enabled": False})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    result = await _call(hass, "add_record", {"artist": "A", "album": "B"})
+    record_id = result["record"]["record_id"]
+    with pytest.raises(HomeAssistantError, match="disabled"):
+        await _call(hass, "link_discogs_release", {
+            "record_id": record_id, "discogs_id": "42", "resource_type": "release",
+        })
+    assert aioclient_mock.call_count == 0
+    assert "discogs_id" not in _stored(hass, entry, record_id)

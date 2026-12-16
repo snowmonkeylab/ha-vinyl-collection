@@ -231,6 +231,21 @@ get_discogs_tracks:
             - "master"
             - "release"
 
+recover_discogs_tracks:
+  name: Recover Discogs Tracks
+  description: >-
+    For a record that has a Discogs ID but no stored Discogs resource type
+    (added before tracklist support), check the release and the master with
+    that ID against the record's artist and album. If exactly one matches,
+    its type and tracklist are saved to the record. Returns found, tracks,
+    count, and resource_type (or reason when nothing was saved).
+  fields:
+    record_id:
+      name: Record ID
+      required: true
+      selector:
+        text:
+
 get_config:
   name: Get Config
   description: Returns integration configuration state, including whether Discogs is enabled and a token is set. No outbound calls made.

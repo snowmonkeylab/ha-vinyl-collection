@@ -1597,14 +1597,11 @@ class VinylCollectionCard extends HTMLElement {
     if (!record.discogs_resource_type) {
       // Discogs uses separate, independently-numbered ID sequences for
       // releases vs. masters that can collide (the same numeric ID can be a
-      // real, unrelated release AND a real master) - guessing "release" and
-      // treating a failure as "must be master" isn't safe, since a collision
-      // returns a real but completely wrong tracklist rather than an error.
-      // Records added before this feature only have a bare discogs_id with
-      // no recorded type, so there's nothing to safely guess from here.
-      body.innerHTML = head +
-        "<div style=\"padding:12px;color:var(--secondary-text-color);font-size:13px;\">Tracklist isn't available for this record yet. Re-select it from Discogs search to enable tracklist support.</div>";
-      return;
+      // real, unrelated release AND a real master), so the card never guesses
+      // the type. Records added before tracklist support only have a bare
+      // discogs_id: the recover_discogs_tracks service checks both against
+      // the record's artist and album and saves the one that matches.
+      return this._recoverTracks(record, body, isActive, head);
     }
 
     body.innerHTML = head +
@@ -1634,6 +1631,40 @@ class VinylCollectionCard extends HTMLElement {
         // persisted, so the next open will fetch again.
       }
     }
+  }
+
+  async _recoverTracks(record, body, isActive, head) {
+    const note = text =>
+      "<div style=\"padding:12px;color:var(--secondary-text-color);font-size:13px;\">" + text + "</div>";
+    const disabledMsg = "Discogs needs to be enabled in the Vinyl Collection integration options to load this tracklist.";
+
+    if (this._discogsEnabled === false) {
+      body.innerHTML = head + note(disabledMsg);
+      return;
+    }
+
+    body.innerHTML = head +
+      "<div style=\"display:flex;align-items:center;gap:8px;padding:12px;color:var(--secondary-text-color);font-size:13px;\"><div class=\"spinner\" style=\"width:16px;height:16px;border-width:2px;\"></div>Loading tracks...</div>";
+
+    let html;
+    try {
+      const resp = await this._call("recover_discogs_tracks", { record_id: record.record_id });
+      const r = resp.response;
+      if (r.found) {
+        // The integration has already saved these to the record.
+        record.discogs_resource_type = r.resource_type;
+        record.tracks = r.tracks || [];
+        html = this._tracklistRowsHTML(record.tracks);
+      } else {
+        html = note("The tracklist for this record couldn't be found automatically on Discogs.");
+      }
+    } catch (e) {
+      html = (e && /disabled/i.test(e.message || ""))
+        ? note(disabledMsg)
+        : note("The tracklist for this record couldn't be found automatically. Discogs may be unreachable - try again later.");
+    }
+
+    if (isActive()) body.innerHTML = head + html;
   }
 
   _closeTracklistView() {

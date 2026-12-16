@@ -78,7 +78,7 @@ Records added before tracklist support don't know whether their Discogs ID is a 
 
 The card has two tabs — **Collection** and **Wish List**. Records marked as wish list items appear only in the Wish List tab, keeping your owned records separate from ones you're looking for.
 
-The **Wish List** toggle only appears when adding a new record or editing a record that's already on the wish list. Wish list rows (and the three-dot menu on mobile) have quick actions to toggle **Next Buy** and **Move to Collection** without opening the record. You can also edit a record and switch **Wish List** off, or use the move button in the duplicate notice when re-adding it. Once a record is in your collection it can't be put back on the wish list, and any **Next Buy** flag is cleared automatically.
+When adding a new record, use the **Wish List** toggle to put it on the wish list. Editing a wish list record shows a **Wish List** label at the top of the edit window, with the **Next Buy** toggle beside it, and an **Add to Collection** button: it saves any changes you made and moves the record into your collection. Wish list rows (and the three-dot menu on mobile) have quick actions to toggle **Next Buy** and **Add to Collection** without opening the record, and the duplicate notice has the same **Add to Collection** button when you re-add a wish list record. Once a record is in your collection it can't be put back on the wish list, and any **Next Buy** flag is cleared automatically.
 
 ### Playing a record
 

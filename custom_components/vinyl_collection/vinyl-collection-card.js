@@ -542,6 +542,7 @@ class VinylCollectionCard extends HTMLElement {
       ".switch-thumb { position: absolute; top: -3px; left: -2px; width: 20px; height: 20px; border-radius: 50%; background: var(--switch-unchecked-button-color, var(--secondary-text-color, #9e9e9e)); box-shadow: 0 1px 3px rgba(0,0,0,0.4); transition: left 0.15s, background 0.15s; }" +
       ".switch-toggle.active .switch-track { background: var(--switch-checked-track-color, var(--primary-color)); opacity: 0.5; }" +
       ".switch-toggle.active .switch-thumb { left: 16px; background: var(--switch-checked-button-color, var(--primary-color)); }" +
+      ".switch-toggle:disabled { cursor: not-allowed; opacity: 0.45; }" +
       ".switch-toggle:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }" +
       ".status-pill { display: none; align-items: center; gap: 4px; flex-shrink: 0; height: 22px; padding: 0 8px 0 6px; border-radius: 11px; color: var(--primary-color); background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.15); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: default; user-select: none; }" +
       ".status-pill ha-icon { --mdc-icon-size: 14px; width: 14px; height: 14px; display: inline-flex; }" +
@@ -603,7 +604,7 @@ class VinylCollectionCard extends HTMLElement {
       ".dialog > .dialog-header { flex-shrink: 0; padding: 12px 12px 6px 16px; }" +
       ".dialog-title { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }" +
       ".dialog-title h3 { white-space: nowrap; }" +
-      ".dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 8px; display: flex; flex-direction: column; gap: 10px; }" +
+      ".dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 8px; display: flex; flex-direction: column; gap: 12px; }" +
       ".dialog > .dialog-actions { flex-shrink: 0; margin-top: 0; padding: 8px 16px 12px; border-top: 1px solid var(--divider-color, #ccc); }" +
       ".dialog > .dialog-actions .btn { padding: 0 14px; }" +
       ".dialog > .dialog-actions #dialog-delete { margin-right: auto; }" +
@@ -657,14 +658,20 @@ class VinylCollectionCard extends HTMLElement {
       ".cover-preview { display: none; flex-shrink: 0; --cover-size: 56px; }" +
       ".cover-preview .cover-wrap, .cover-preview img, .cover-preview ha-icon { width: var(--cover-size) !important; height: var(--cover-size) !important; }" +
       ".cover-and-fields { display: flex; gap: 12px; align-items: flex-start; }" +
-      ".cover-and-fields .fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }" +
+      ".cover-and-fields .fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }" +
       ".cover-and-fields .fields > div { min-width: 0; }" +
       ".field-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }" +
       ".field-row > div { min-width: 0; }" +
       ".field-year { flex: 1 1 80px; }" +
       ".field-genre { flex: 2 1 120px; }" +
-      ".field-rating { flex: 0 0 auto; }" +
-      ".field-owner { flex: 1 1 auto; }" +
+      ".inline-field { display: flex; align-items: center; gap: 10px; min-width: 0; }" +
+      ".inline-field > label { flex: 0 0 auto; min-width: 48px; margin-bottom: 0; }" +
+      ".owner-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }" +
+      ".field-owner { flex: 0 1 auto; }" +
+      ".owner-divider { flex: 0 0 1px; align-self: stretch; min-height: 24px; background: var(--divider-color, #ccc); }" +
+      // Narrow phones: Owner on one line and the switches on the next, always,
+      // whatever the switches are set to.
+      "@media (max-width: 479px) { .owner-row .owner-divider { display: none !important; } .owner-row .field-owner { flex-basis: 100%; } }" +
       ".label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }" +
       "label { display: block; font-size: 12px; color: var(--secondary-text-color); margin-bottom: 2px; }" +
       ".dialog-body input[type=text], .dialog-body input[type=number], .dialog-body select { height: 34px; padding: 4px 8px; }" +
@@ -731,10 +738,10 @@ class VinylCollectionCard extends HTMLElement {
       ".entity-name { font-size: 14px; line-height: 1.3; }" +
       ".entity-area { font-size: 11px; color: var(--secondary-text-color); margin-top: 1px; }" +
       // Record modal on wider screens: a wider dialog with the same compact rows.
-      "@media (min-width: 600px) { .dialog { max-width: 680px; } .dialog > .dialog-header { padding: 16px 16px 8px 24px; } .dialog-body { padding: 4px 24px 12px; gap: 12px; } .dialog > .dialog-actions { padding: 10px 24px 16px; } }" +
+      "@media (min-width: 600px) { .dialog { max-width: 680px; } .dialog > .dialog-header { padding: 16px 16px 8px 24px; } .dialog-body { padding: 4px 24px 12px; gap: 14px; } .dialog > .dialog-actions { padding: 10px 24px 16px; } }" +
       "@media (min-width: 600px) and (min-height: 600px) { .cover-preview { --cover-size: 88px; } .cover-and-fields { gap: 16px; } }" +
       // Short screens (phones in landscape): Artist and Album side by side.
-      "@media (min-width: 560px) and (max-height: 599px) { .cover-preview { --cover-size: 48px; } .cover-and-fields { align-items: flex-end; } .cover-and-fields .fields { flex-direction: row; gap: 12px; } .cover-and-fields .fields > div { flex: 1; } .dialog > .dialog-header { padding-top: 8px; padding-bottom: 4px; } .dialog-body { gap: 8px; } .dialog-body .section-divider, .dialog-body .discogs-divider { display: none; } .dialog > .dialog-actions { padding-top: 6px; padding-bottom: 8px; } }" +
+      "@media (min-width: 560px) and (max-height: 599px) { .cover-preview { --cover-size: 48px; } .cover-and-fields { align-items: flex-end; } .cover-and-fields .fields { flex-direction: row; gap: 12px; } .cover-and-fields .fields > div { flex: 1; } .dialog > .dialog-header { padding-top: 8px; padding-bottom: 4px; } .dialog-body { gap: 8px; } .dialog-body input[type=text], .dialog-body input[type=number], .dialog-body select { height: 30px; } .field-year, .field-genre { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; } .field-year > label, .field-genre > label { margin-bottom: 0; } .field-genre > input { grid-column: 2; } .star-pick { height: 28px; } .owner-chips .person-chip { width: 28px !important; height: 28px !important; } .switch-group, .switch-toggle { min-height: 28px; } .dialog-body .section-divider, .dialog-body .discogs-divider { display: none; } .dialog > .dialog-actions { padding-top: 6px; padding-bottom: 8px; } }" +
       "</style>" +
       "<ha-card>" +
       "<div class=\"tab-bar\">" +
@@ -799,7 +806,8 @@ class VinylCollectionCard extends HTMLElement {
       "<div class=\"field-year\"><label>Year</label><input type=\"number\" id=\"f-year\" min=\"1900\" max=\"2100\"/></div>" +
       "<div class=\"field-genre\"><label>Genre</label><select id=\"f-genre-select\"><option value=\"\">--</option>" + this._genreOptions("") + "</select>" +
       "<input type=\"text\" id=\"f-genre-custom\" placeholder=\"Enter genre...\" autocomplete=\"off\" style=\"margin-top:6px;display:none;\"/></div>" +
-      "<div class=\"field-rating\"><label>Rating</label>" +
+      "</div>" +
+      "<div class=\"inline-field field-rating\"><label>Rating</label>" +
       "<div class=\"star-pick\" id=\"star-pick\">" +
       "<span class=\"star\" data-v=\"1\">&#9733;</span>" +
       "<span class=\"star\" data-v=\"2\">&#9733;</span>" +
@@ -807,11 +815,16 @@ class VinylCollectionCard extends HTMLElement {
       "<span class=\"star\" data-v=\"4\">&#9733;</span>" +
       "<span class=\"star\" data-v=\"5\">&#9733;</span>" +
       "</div></div>" +
-      "<div class=\"field-owner\" id=\"owner-section\" style=\"display:none;\"><label>Owner</label><div class=\"owner-chips\" id=\"owner-chips\"></div></div>" +
+      // Owner, Wish List and Next Buy share one row. Every control keeps its
+      // place for as long as the window is open: Next Buy is disabled rather
+      // than hidden while Wish List is off, so toggling never shifts anything.
+      "<div class=\"owner-row\" id=\"owner-row\">" +
+      "<div class=\"inline-field field-owner\" id=\"owner-section\" style=\"display:none;\"><label>Owner</label><div class=\"owner-chips\" id=\"owner-chips\"></div></div>" +
+      "<span class=\"owner-divider\" id=\"owner-divider\" style=\"display:none;\"></span>" +
       "<div class=\"switch-group\" id=\"toggle-row\">" +
       "<button type=\"button\" class=\"switch-toggle\" id=\"toggle-wishlist\" role=\"switch\" aria-checked=\"false\" data-icon-on=\"mdi:heart\" data-icon-off=\"mdi:heart-outline\">" +
       "<ha-icon icon=\"mdi:heart-outline\"></ha-icon><span>Wish List</span><span class=\"switch-track\"><span class=\"switch-thumb\"></span></span></button>" +
-      "<button type=\"button\" class=\"switch-toggle\" id=\"toggle-next-buy\" role=\"switch\" aria-checked=\"false\" data-icon-on=\"mdi:cart\" data-icon-off=\"mdi:cart-outline\" style=\"display:none;\">" +
+      "<button type=\"button\" class=\"switch-toggle\" id=\"toggle-next-buy\" role=\"switch\" aria-checked=\"false\" data-icon-on=\"mdi:cart\" data-icon-off=\"mdi:cart-outline\" disabled>" +
       "<ha-icon icon=\"mdi:cart-outline\"></ha-icon><span>Next Buy</span><span class=\"switch-track\"><span class=\"switch-thumb\"></span></span></button>" +
       "</div>" +
       "</div>" +
@@ -952,7 +965,7 @@ class VinylCollectionCard extends HTMLElement {
     root.querySelector("#toggle-wishlist").addEventListener("click", () => {
       const btn = root.querySelector("#toggle-wishlist");
       this._setChipActive(btn, !btn.classList.contains("active"));
-      this._updateNextBuyVisibility();
+      this._updateNextBuyEnabled();
     });
     root.querySelector("#toggle-next-buy").addEventListener("click", () => {
       const btn = root.querySelector("#toggle-next-buy");
@@ -1059,7 +1072,7 @@ class VinylCollectionCard extends HTMLElement {
     if (ownerSection && ownerChips) {
       const persons = this._getPersons();
       if (this._isMultiUser()) {
-        ownerSection.style.display = "block";
+        ownerSection.style.display = "flex";
         const ownedBy = r.owned_by || [];
         ownerChips.innerHTML = persons.map(p => this._personChipHTML(p, ownedBy.includes(p.id), 32)).join("");
         ownerChips.querySelectorAll(".person-chip").forEach(chip => {
@@ -1079,9 +1092,13 @@ class VinylCollectionCard extends HTMLElement {
     const editingWishlist = isEdit && !!r.is_wishlist;
     root.querySelector("#wishlist-pill").style.display = editingWishlist ? "inline-flex" : "none";
     root.querySelector("#toggle-wishlist").style.display = isEdit ? "none" : "inline-flex";
-    root.querySelector("#toggle-row").style.display = (isEdit && !editingWishlist) ? "none" : "flex";
+    const showSwitches = !isEdit || editingWishlist;
+    const showOwner = ownerSection && ownerSection.style.display !== "none";
+    root.querySelector("#toggle-row").style.display = showSwitches ? "flex" : "none";
+    root.querySelector("#owner-divider").style.display = (showOwner && showSwitches) ? "block" : "none";
+    root.querySelector("#owner-row").style.display = (showOwner || showSwitches) ? "flex" : "none";
     root.querySelector("#dialog-to-collection").style.display = editingWishlist ? "inline-flex" : "none";
-    this._updateNextBuyVisibility();
+    this._updateNextBuyEnabled();
     root.querySelector("#f-artist").value = r.artist || "";
     root.querySelector("#f-album").value = r.album || "";
     root.querySelector("#f-year").value = r.year || "";
@@ -1133,11 +1150,13 @@ class VinylCollectionCard extends HTMLElement {
     if (icon) icon.setAttribute("icon", active ? btn.dataset.iconOn : btn.dataset.iconOff);
   }
 
-  _updateNextBuyVisibility() {
+  // Next Buy only applies to wish list records. It stays in place and is
+  // greyed out (not hidden) while Wish List is off so the layout never moves.
+  _updateNextBuyEnabled() {
     const root = this.shadowRoot;
     const nextBuyBtn = root.querySelector("#toggle-next-buy");
     const isWishlist = root.querySelector("#toggle-wishlist").classList.contains("active");
-    nextBuyBtn.style.display = isWishlist ? "inline-flex" : "none";
+    nextBuyBtn.disabled = !isWishlist;
     if (!isWishlist) this._setChipActive(nextBuyBtn, false);
   }
 

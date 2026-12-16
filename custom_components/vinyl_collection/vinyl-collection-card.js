@@ -224,6 +224,7 @@ class VinylCollectionCard extends HTMLElement {
     this._selectedCoverUrl = record ? (record.cover_url || null) : null;
     this._renderDialog();
     this.shadowRoot.querySelector("#dialog-overlay").classList.add("open");
+    this.shadowRoot.querySelector(".dialog-body").scrollTop = 0;
   }
 
   _closeDialog() {
@@ -462,6 +463,7 @@ class VinylCollectionCard extends HTMLElement {
     root.querySelector("#f-discogs-resource-type").value = result.resource_type || "";
     root.querySelector("#f-cover-url").value = result.cover_url || "";
     root.querySelector("#f-spotify-uri").value = result.spotify_uri || "";
+    this._showSpotifyLinked(root);
 
     this._selectedCoverUrl = result.cover_url || null;
     this._renderCoverPreview();
@@ -532,20 +534,22 @@ class VinylCollectionCard extends HTMLElement {
       ".tab { padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer; color: var(--secondary-text-color); border-bottom: 2px solid transparent; margin-bottom: -2px; background: none; border-top: none; border-left: none; border-right: none; font-family: inherit; }" +
       ".tab.active { color: var(--primary-color); border-bottom-color: var(--primary-color); }" +
       ".tab:hover { color: var(--primary-text-color); }" +
-      ".toggle-row { display: flex; gap: 8px; padding: 2px 0; }" +
-      ".toggle-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 16px; border: 1px solid var(--divider-color, #ccc); background: none; color: var(--secondary-text-color); font-size: 13px; font-family: inherit; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; }" +
-      ".toggle-chip ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; }" +
-      ".toggle-chip:hover { background: var(--secondary-background-color); }" +
-      ".toggle-chip.active { border-color: var(--primary-color); color: var(--primary-color); background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.12); }" +
-      ".modal-status { display: none; flex-wrap: wrap; align-items: center; gap: 8px; }" +
-      ".modal-status .toggle-chip { min-height: 44px; }" +
-      ".status-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--primary-color); color: var(--text-primary-color); background: var(--primary-color); font-size: 13px; font-weight: 500; cursor: default; user-select: none; }" +
-      ".status-pill ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; }" +
+      ".switch-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; flex: 0 0 auto; min-height: 32px; }" +
+      ".switch-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: none; background: none; color: var(--primary-text-color); font-size: 13px; font-family: inherit; cursor: pointer; white-space: nowrap; }" +
+      ".switch-toggle ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; color: var(--secondary-text-color); }" +
+      ".switch-toggle.active ha-icon { color: var(--primary-color); }" +
+      ".switch-track { position: relative; flex-shrink: 0; width: 34px; height: 14px; margin-left: 4px; border-radius: 7px; background: var(--switch-unchecked-track-color, var(--disabled-text-color, #9e9e9e)); opacity: 0.6; transition: background 0.15s, opacity 0.15s; }" +
+      ".switch-thumb { position: absolute; top: -3px; left: -2px; width: 20px; height: 20px; border-radius: 50%; background: var(--switch-unchecked-button-color, var(--secondary-text-color, #9e9e9e)); box-shadow: 0 1px 3px rgba(0,0,0,0.4); transition: left 0.15s, background 0.15s; }" +
+      ".switch-toggle.active .switch-track { background: var(--switch-checked-track-color, var(--primary-color)); opacity: 0.5; }" +
+      ".switch-toggle.active .switch-thumb { left: 16px; background: var(--switch-checked-button-color, var(--primary-color)); }" +
+      ".switch-toggle:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; border-radius: 4px; }" +
+      ".status-pill { display: none; align-items: center; gap: 4px; flex-shrink: 0; height: 22px; padding: 0 8px 0 6px; border-radius: 11px; color: var(--primary-color); background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.15); font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: default; user-select: none; }" +
+      ".status-pill ha-icon { --mdc-icon-size: 14px; width: 14px; height: 14px; display: inline-flex; }" +
       ".section-divider { border: none; border-top: 1px solid var(--divider-color, #ccc); margin: 4px 0; }" +
       ".user-filter { display: none; gap: 6px; align-items: center; flex-shrink: 0; }" +
       ".person-chip { border-radius: 50%; border: 2px solid transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; background: var(--secondary-background-color); color: var(--secondary-text-color); user-select: none; overflow: hidden; flex-shrink: 0; transition: filter 0.2s, border-color 0.2s; filter: grayscale(1) opacity(0.45); }" +
       ".person-chip.selected { border-color: var(--primary-color); filter: none; }" +
-      ".owner-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }" +
+      ".owner-chips { display: flex; flex-wrap: wrap; gap: 6px; }" +
       ".toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }" +
       ".search-input { flex: 1; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--divider-color, #ccc); background: var(--input-fill-color, var(--secondary-background-color, #f5f5f5)); color: var(--primary-text-color); font-size: 14px; font-family: inherit; outline: none; }" +
       ".search-input:focus { border-color: var(--primary-color); }" +
@@ -592,10 +596,17 @@ class VinylCollectionCard extends HTMLElement {
       ".spinner { width: 24px; height: 24px; border: 3px solid var(--divider-color, #ccc); border-top-color: var(--primary-color); border-radius: 50%; animation: spin 0.7s linear infinite; }" +
       ".spinner-wrap { display: none; position: absolute; inset: 0; align-items: center; justify-content: center; background: var(--card-background-color, rgba(255,255,255,0.7)); z-index: 2; min-height: 60px; }" +
       ".spinner-inline { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; margin-left: 8px; vertical-align: middle; }" +
-      ".overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; }" +
+      ".overlay { display: none; position: fixed; inset: 0; padding: 8px; background: rgba(0,0,0,0.5); z-index: 9999; align-items: center; justify-content: center; }" +
       ".overlay.open { display: flex; }" +
-      ".dialog { background: var(--card-background-color, #fff); color: var(--primary-text-color); border-radius: 12px; width: 90%; max-width: 500px; max-height: 90vh; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }" +
+      ".dialog { background: var(--card-background-color, #fff); color: var(--primary-text-color); border-radius: 12px; width: 100%; max-width: 520px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 8px 32px rgba(0,0,0,0.3); }" +
       ".dialog h3 { font-size: 18px; font-weight: 500; }" +
+      ".dialog > .dialog-header { flex-shrink: 0; padding: 12px 12px 6px 16px; }" +
+      ".dialog-title { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }" +
+      ".dialog-title h3 { white-space: nowrap; }" +
+      ".dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 8px; display: flex; flex-direction: column; gap: 10px; }" +
+      ".dialog > .dialog-actions { flex-shrink: 0; margin-top: 0; padding: 8px 16px 12px; border-top: 1px solid var(--divider-color, #ccc); }" +
+      ".dialog > .dialog-actions .btn { padding: 0 14px; }" +
+      ".dialog > .dialog-actions #dialog-delete { margin-right: auto; }" +
       ".dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }" +
       ".dialog-header h3 { margin: 0; }" +
       ".dialog-header .icon-btn { margin: -4px; }" +
@@ -608,7 +619,7 @@ class VinylCollectionCard extends HTMLElement {
       ".duplicate-notice { display: none; align-items: center; gap: 8px; font-size: 13px; color: var(--secondary-text-color); background: var(--secondary-background-color, #f5f5f5); border-radius: 8px; padding: 10px 14px; line-height: 1.5; }" +
       ".duplicate-notice ha-icon { flex-shrink: 0; --mdc-icon-size: 18px; color: var(--warning-color, #ff9800); }" +
       ".duplicate-notice-action { display: none; background: none; border: none; padding: 0; margin-left: auto; color: var(--primary-color); font-size: 13px; font-weight: 500; font-family: inherit; cursor: pointer; text-decoration: underline; flex-shrink: 0; }" +
-      ".discogs-results { display: none; border: 1px solid var(--divider-color, #ccc); border-radius: 8px; overflow: hidden; }" +
+      ".discogs-results { display: none; border: 1px solid var(--divider-color, #ccc); border-radius: 8px; overflow: hidden; max-height: 240px; overflow-y: auto; }" +
       ".discogs-result { display: flex; gap: 12px; padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--divider-color, #eee); align-items: center; }" +
       ".discogs-result:last-child { border-bottom: none; }" +
       ".discogs-result:hover { background: var(--secondary-background-color); }" +
@@ -643,10 +654,20 @@ class VinylCollectionCard extends HTMLElement {
       ".link-results { border: 1px solid var(--divider-color, #ccc); border-radius: 8px; overflow-y: auto; max-height: 300px; }" +
       ".link-status { display: flex; align-items: center; gap: 8px; padding: 12px; color: var(--secondary-text-color); font-size: 13px; }" +
       ".tracks-btn:hover { color: var(--primary-text-color); border-color: var(--primary-text-color); }" +
-      ".cover-preview { display: none; }" +
-      ".cover-and-fields { display: flex; gap: 14px; align-items: flex-start; }" +
-      ".cover-and-fields .fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }" +
-      "label { display: block; font-size: 12px; color: var(--secondary-text-color); margin-bottom: 3px; }" +
+      ".cover-preview { display: none; flex-shrink: 0; --cover-size: 56px; }" +
+      ".cover-preview .cover-wrap, .cover-preview img, .cover-preview ha-icon { width: var(--cover-size) !important; height: var(--cover-size) !important; }" +
+      ".cover-and-fields { display: flex; gap: 12px; align-items: flex-start; }" +
+      ".cover-and-fields .fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }" +
+      ".cover-and-fields .fields > div { min-width: 0; }" +
+      ".field-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }" +
+      ".field-row > div { min-width: 0; }" +
+      ".field-year { flex: 1 1 80px; }" +
+      ".field-genre { flex: 2 1 120px; }" +
+      ".field-rating { flex: 0 0 auto; }" +
+      ".field-owner { flex: 1 1 auto; }" +
+      ".label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }" +
+      "label { display: block; font-size: 12px; color: var(--secondary-text-color); margin-bottom: 2px; }" +
+      ".dialog-body input[type=text], .dialog-body input[type=number], .dialog-body select { height: 34px; padding: 4px 8px; }" +
       "input[type=text], input[type=number], select { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--divider-color, #ccc); background: var(--input-fill-color, var(--secondary-background-color, #f5f5f5)); color: var(--primary-text-color); font-size: 14px; font-family: inherit; outline: none; }" +
       "input[type=text]:focus, input[type=number]:focus, select:focus { border-color: var(--primary-color); }" +
       ".row2 { display: flex; gap: 12px; }" +
@@ -655,18 +676,18 @@ class VinylCollectionCard extends HTMLElement {
       ".suggestions { position: absolute; top: 100%; left: 0; right: 0; background: var(--card-background-color, #fff); border: 1px solid var(--divider-color, #ccc); border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 10; display: none; max-height: 200px; overflow-y: auto; }" +
       ".suggestion { padding: 8px 12px; cursor: pointer; font-size: 14px; color: var(--primary-text-color); }" +
       ".suggestion:hover { background: var(--secondary-background-color); }" +
-      ".star-pick { display: flex; gap: 8px; padding: 4px 0; }" +
-      ".star-pick .star { font-size: 28px; cursor: pointer; color: var(--disabled-text-color, #ccc); line-height: 1; }" +
+      ".star-pick { display: flex; gap: 4px; height: 32px; align-items: center; }" +
+      ".star-pick .star { font-size: 24px; cursor: pointer; color: var(--disabled-text-color, #ccc); line-height: 1; }" +
       ".star-pick .star.on { color: var(--primary-text-color); }" +
       ".dialog-error { display: none; font-size: 13px; color: var(--error-color, #db4437); }" +
-      ".view-tracklist-btn { display: none; align-items: center; gap: 6px; margin-top: 6px; padding: 0; background: none; border: none; cursor: pointer; font-family: inherit; font-size: 13px; line-height: 18px; color: var(--primary-text-color); }" +
-      ".view-tracklist-btn ha-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; --mdc-icon-size: 18px; }" +
+      ".view-tracklist-btn { display: none; align-items: center; gap: 4px; margin-bottom: 2px; padding: 0; background: none; border: none; cursor: pointer; font-family: inherit; font-size: 12px; line-height: 16px; color: var(--primary-color); white-space: nowrap; }" +
+      ".view-tracklist-btn ha-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; --mdc-icon-size: 16px; }" +
       ".view-tracklist-btn:hover { opacity: 0.8; }" +
       ".dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; }" +
       ".btn { padding: 0 16px; height: 36px; border-radius: 18px; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; border: none; display: inline-flex; align-items: center; }" +
       ".btn-cancel { background: none; color: var(--primary-color); border: 1px solid var(--divider-color, #ccc); }" +
       ".btn-save { background: var(--primary-color); color: var(--text-primary-color, #fff); }" +
-      ".btn-to-collection { display: none; gap: 6px; min-height: 44px; background: none; color: var(--primary-color); border: 1px solid var(--primary-color); }" +
+      ".btn-to-collection { display: none; gap: 6px; background: none; color: var(--primary-color); border: 1px solid var(--primary-color); }" +
       ".btn-to-collection ha-icon { --mdc-icon-size: 18px; width: 18px; height: 18px; }" +
       ".btn-delete-outline { color: var(--error-color, #db4437); border-color: var(--error-color, #db4437); }" +
       ".btn-delete-outline:hover { background: var(--error-color, #db4437); color: #fff; opacity: 1; }" +
@@ -677,23 +698,26 @@ class VinylCollectionCard extends HTMLElement {
       ".delete-dialog h3 { font-size: 16px; font-weight: 500; }" +
       ".delete-dialog p { font-size: 14px; color: var(--secondary-text-color); line-height: 1.5; }" +
       ".spotify-section { display: flex; flex-direction: column; gap: 6px; }" +
-      ".spotify-header { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--secondary-text-color); line-height: 1; }" +
-      ".spotify-header ha-icon { display: flex; align-items: center; --mdc-icon-size: 16px; width: 16px; height: 16px; }" +
-      ".spotify-not-installed { display: none; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--secondary-text-color); }" +
-      ".mass-not-installed { display: none; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--secondary-text-color); }" +
+      ".spotify-row { display: flex; align-items: center; gap: 8px; min-height: 32px; }" +
+      ".spotify-row > ha-icon { flex-shrink: 0; display: inline-flex; --mdc-icon-size: 20px; width: 20px; height: 20px; color: #1DB954; }" +
+      ".spotify-status { flex: 1; min-width: 0; font-size: 13px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }" +
+      ".spotify-status.linked { color: var(--primary-text-color); }" +
+      ".btn-small { height: 30px; padding: 0 12px; font-size: 13px; flex-shrink: 0; }" +
+      ".spotify-not-installed { display: none; align-items: center; gap: 8px; font-size: 12px; color: var(--secondary-text-color); }" +
+      ".spotify-not-installed span { flex: 1; min-width: 0; }" +
+      ".mass-not-installed span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }" +
+      ".mass-not-installed { display: none; align-items: center; gap: 8px; font-size: 12px; color: var(--secondary-text-color); }" +
       ".btn-add { background: var(--primary-color); color: var(--text-primary-color, #fff); text-decoration: none; }" +
-      ".spotify-disabled-notice { font-size: 13px; color: var(--secondary-text-color); background: var(--secondary-background-color, #f5f5f5); border-radius: 8px; padding: 10px 14px; line-height: 1.5; display: none; }" +
+      ".spotify-disabled-notice { font-size: 12px; color: var(--secondary-text-color); background: var(--secondary-background-color, #f5f5f5); border-radius: 8px; padding: 6px 10px; line-height: 1.4; display: none; }" +
       ".spotify-search-row input { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--divider-color, #ccc); background: var(--input-fill-color, var(--secondary-background-color, #f5f5f5)); color: var(--primary-text-color); font-size: 14px; font-family: inherit; outline: none; }" +
       ".spotify-search-row input:focus { border-color: #1DB954; }" +
-      ".spotify-results { display: none; border: 1px solid var(--divider-color, #ccc); border-radius: 8px; overflow: hidden; max-height: 220px; overflow-y: auto; }" +
+      ".spotify-results { display: none; border: 1px solid var(--divider-color, #ccc); border-radius: 8px; overflow: hidden; max-height: 200px; overflow-y: auto; }" +
       ".spotify-result { display: flex; gap: 12px; padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--divider-color, #eee); align-items: center; }" +
       ".spotify-result:last-child { border-bottom: none; }" +
       ".spotify-result:hover { background: var(--secondary-background-color); }" +
       ".spotify-info { flex: 1; min-width: 0; }" +
       ".spotify-title { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }" +
       ".spotify-meta { font-size: 11px; color: var(--secondary-text-color); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }" +
-      ".spotify-help { font-size: 12px; color: var(--secondary-text-color); line-height: 1.5; }" +
-      ".spotify-saved { display: none; font-size: 13px; color: #1DB954; background: rgba(29,185,84,0.08); border-radius: 6px; padding: 8px 12px; display: none; align-items: center; gap: 6px; }" +
       ".play-btn { color: #1DB954; }" +
       ".btn-spotify { background: #1DB954; color: #fff; }" +
       ".btn-spotify:disabled { background: var(--disabled-color, #bdbdbd); cursor: not-allowed; opacity: 0.6; }" +
@@ -706,6 +730,11 @@ class VinylCollectionCard extends HTMLElement {
       ".entity-icon-wrap { width: 36px; height: 36px; border-radius: 50%; background: var(--secondary-background-color); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }" +
       ".entity-name { font-size: 14px; line-height: 1.3; }" +
       ".entity-area { font-size: 11px; color: var(--secondary-text-color); margin-top: 1px; }" +
+      // Record modal on wider screens: a wider dialog with the same compact rows.
+      "@media (min-width: 600px) { .dialog { max-width: 680px; } .dialog > .dialog-header { padding: 16px 16px 8px 24px; } .dialog-body { padding: 4px 24px 12px; gap: 12px; } .dialog > .dialog-actions { padding: 10px 24px 16px; } }" +
+      "@media (min-width: 600px) and (min-height: 600px) { .cover-preview { --cover-size: 88px; } .cover-and-fields { gap: 16px; } }" +
+      // Short screens (phones in landscape): Artist and Album side by side.
+      "@media (min-width: 560px) and (max-height: 599px) { .cover-preview { --cover-size: 48px; } .cover-and-fields { align-items: flex-end; } .cover-and-fields .fields { flex-direction: row; gap: 12px; } .cover-and-fields .fields > div { flex: 1; } .dialog > .dialog-header { padding-top: 8px; padding-bottom: 4px; } .dialog-body { gap: 8px; } .dialog-body .section-divider, .dialog-body .discogs-divider { display: none; } .dialog > .dialog-actions { padding-top: 6px; padding-bottom: 8px; } }" +
       "</style>" +
       "<ha-card>" +
       "<div class=\"tab-bar\">" +
@@ -739,8 +768,10 @@ class VinylCollectionCard extends HTMLElement {
       "</ha-card>" +
       "<div class=\"overlay\" id=\"dialog-overlay\">" +
       "<div class=\"dialog\">" +
-      "<div class=\"dialog-header\"><h3 id=\"dialog-title\">Add Record</h3><button type=\"button\" class=\"icon-btn\" id=\"dialog-close-x\" title=\"Close\"><ha-icon icon=\"mdi:close\"></ha-icon></button></div>" +
-      "<div class=\"modal-status\" id=\"modal-status\"><span class=\"status-pill\" id=\"wishlist-pill\"><ha-icon icon=\"mdi:heart\"></ha-icon><span>Wish List</span></span></div>" +
+      "<div class=\"dialog-header\"><div class=\"dialog-title\"><h3 id=\"dialog-title\">Add Record</h3>" +
+      "<span class=\"status-pill\" id=\"wishlist-pill\"><ha-icon icon=\"mdi:heart\"></ha-icon><span>Wish List</span></span></div>" +
+      "<button type=\"button\" class=\"icon-btn\" id=\"dialog-close-x\" title=\"Close\"><ha-icon icon=\"mdi:close\"></ha-icon></button></div>" +
+      "<div class=\"dialog-body\">" +
       "<div class=\"discogs-disabled-notice\" id=\"discogs-disabled-notice\">You can enable record search using the Discogs API. To do this, navigate to Settings → Devices &amp; Services → Vinyl Collection → Configure.</div>" +
       "<div id=\"discogs-section\">" +
       "<div class=\"discogs-search-row\">" +
@@ -758,13 +789,17 @@ class VinylCollectionCard extends HTMLElement {
       "<input type=\"text\" id=\"f-artist\" autocomplete=\"off\"/>" +
       "<div class=\"suggestions\" id=\"artist-suggestions\"></div>" +
       "</div></div>" +
-      "<div><label>Album *</label><input type=\"text\" id=\"f-album\" autocomplete=\"off\"/>" +
-      "<button type=\"button\" class=\"view-tracklist-btn\" id=\"view-tracklist-btn\"><ha-icon icon=\"mdi:format-list-numbered\" style=\"width:18px;height:18px;\"></ha-icon>View tracklist</button></div>" +
+      "<div><div class=\"label-row\"><label>Album *</label>" +
+      "<button type=\"button\" class=\"view-tracklist-btn\" id=\"view-tracklist-btn\"><ha-icon icon=\"mdi:format-list-numbered\" style=\"width:16px;height:16px;\"></ha-icon>View tracklist</button></div>" +
+      "<input type=\"text\" id=\"f-album\" autocomplete=\"off\"/></div>" +
+      "</div>" +
+      "</div>" +
       "<div class=\"duplicate-notice\" id=\"duplicate-notice\"><ha-icon icon=\"mdi:information-outline\"></ha-icon><span id=\"duplicate-notice-text\"></span><button type=\"button\" class=\"duplicate-notice-action\" id=\"duplicate-move-btn\">Add to Collection</button></div>" +
-      "<div><label>Year</label><input type=\"number\" id=\"f-year\" min=\"1900\" max=\"2100\"/></div>" +
-      "<div><label>Genre</label><select id=\"f-genre-select\"><option value=\"\">--</option>" + this._genreOptions("") + "</select>" +
+      "<div class=\"field-row\">" +
+      "<div class=\"field-year\"><label>Year</label><input type=\"number\" id=\"f-year\" min=\"1900\" max=\"2100\"/></div>" +
+      "<div class=\"field-genre\"><label>Genre</label><select id=\"f-genre-select\"><option value=\"\">--</option>" + this._genreOptions("") + "</select>" +
       "<input type=\"text\" id=\"f-genre-custom\" placeholder=\"Enter genre...\" autocomplete=\"off\" style=\"margin-top:6px;display:none;\"/></div>" +
-      "<div><label>Rating</label>" +
+      "<div class=\"field-rating\"><label>Rating</label>" +
       "<div class=\"star-pick\" id=\"star-pick\">" +
       "<span class=\"star\" data-v=\"1\">&#9733;</span>" +
       "<span class=\"star\" data-v=\"2\">&#9733;</span>" +
@@ -772,13 +807,12 @@ class VinylCollectionCard extends HTMLElement {
       "<span class=\"star\" data-v=\"4\">&#9733;</span>" +
       "<span class=\"star\" data-v=\"5\">&#9733;</span>" +
       "</div></div>" +
-      "<div id=\"owner-section\" style=\"display:none;\"><label>Owner</label><div class=\"owner-chips\" id=\"owner-chips\"></div></div>" +
-      "<div class=\"toggle-row\" id=\"toggle-row\">" +
-      "<button type=\"button\" class=\"toggle-chip\" id=\"toggle-wishlist\" data-icon-on=\"mdi:heart\" data-icon-off=\"mdi:heart-outline\" title=\"Wish List\">" +
-      "<ha-icon icon=\"mdi:heart-outline\"></ha-icon><span>Wish List</span></button>" +
-      "<button type=\"button\" class=\"toggle-chip\" id=\"toggle-next-buy\" data-icon-on=\"mdi:cart\" data-icon-off=\"mdi:cart-outline\" title=\"Next Buy\" style=\"display:none;\">" +
-      "<ha-icon icon=\"mdi:cart-outline\"></ha-icon><span>Next Buy</span></button>" +
-      "</div>" +
+      "<div class=\"field-owner\" id=\"owner-section\" style=\"display:none;\"><label>Owner</label><div class=\"owner-chips\" id=\"owner-chips\"></div></div>" +
+      "<div class=\"switch-group\" id=\"toggle-row\">" +
+      "<button type=\"button\" class=\"switch-toggle\" id=\"toggle-wishlist\" role=\"switch\" aria-checked=\"false\" data-icon-on=\"mdi:heart\" data-icon-off=\"mdi:heart-outline\">" +
+      "<ha-icon icon=\"mdi:heart-outline\"></ha-icon><span>Wish List</span><span class=\"switch-track\"><span class=\"switch-thumb\"></span></span></button>" +
+      "<button type=\"button\" class=\"switch-toggle\" id=\"toggle-next-buy\" role=\"switch\" aria-checked=\"false\" data-icon-on=\"mdi:cart\" data-icon-off=\"mdi:cart-outline\" style=\"display:none;\">" +
+      "<ha-icon icon=\"mdi:cart-outline\"></ha-icon><span>Next Buy</span><span class=\"switch-track\"><span class=\"switch-thumb\"></span></span></button>" +
       "</div>" +
       "</div>" +
       "<input type=\"hidden\" id=\"f-label\"/>" +
@@ -789,22 +823,25 @@ class VinylCollectionCard extends HTMLElement {
       "<input type=\"hidden\" id=\"f-spotify-uri\"/>" +
       "<hr class=\"section-divider\"/>" +
       "<div class=\"spotify-not-installed\" id=\"spotify-not-installed\">" +
-      "<p>The Spotify integration isn't set up in Home Assistant yet. Add it to enable search and linking.</p>" +
-      "<a class=\"btn btn-add\" href=\"/config/integrations/dashboard/add?domain=spotify\" target=\"_top\">Add Spotify integration</a>" +
+      "<span>Spotify isn't set up in Home Assistant yet. Add it to link records.</span>" +
+      "<a class=\"btn btn-add btn-small\" href=\"/config/integrations/dashboard/add?domain=spotify\" target=\"_top\">Add Spotify</a>" +
       "</div>" +
-      "<div class=\"spotify-disabled-notice\" id=\"spotify-disabled-notice\">You can enable Spotify search and playback. To do this, navigate to Settings → Devices &amp; Services → Vinyl Collection → Configure.</div>" +
+      "<div class=\"spotify-disabled-notice\" id=\"spotify-disabled-notice\">Spotify is off. Turn it on in Settings → Devices &amp; Services → Vinyl Collection → Configure.</div>" +
       "<div class=\"spotify-section\" id=\"spotify-section\">" +
-      "<div class=\"spotify-header\"><ha-icon icon=\"mdi:spotify\" style=\"color:#1DB954;\"></ha-icon><span>Spotify</span></div>" +
-      "<p class=\"spotify-help\">You can link this record to Spotify. This will enable you to play the album on a media player of your choice.</p>" +
-      "<div class=\"mass-not-installed\" id=\"mass-not-installed\">" +
-      "<p>Music Assistant isn't set up yet — playback on speakers needs it.</p>" +
-      "<a class=\"btn btn-add\" href=\"/config/integrations/dashboard/add?domain=music_assistant\" target=\"_top\">Add Music Assistant</a>" +
+      "<div class=\"spotify-row\" title=\"Link this record to Spotify to play the album on a media player of your choice.\">" +
+      "<ha-icon icon=\"mdi:spotify\"></ha-icon>" +
+      "<span class=\"spotify-status\" id=\"spotify-status\">Spotify · Not linked</span>" +
+      "<button type=\"button\" class=\"btn btn-spotify btn-small\" id=\"spotify-play-btn\" style=\"display:none;\">Play</button>" +
+      "<button type=\"button\" class=\"btn btn-spotify btn-small\" id=\"spotify-search-btn\">Search Spotify</button>" +
       "</div>" +
-      "<div class=\"spotify-saved\" id=\"spotify-saved\"></div>" +
-      "<button class=\"btn btn-spotify\" id=\"spotify-search-btn\" style=\"align-self:flex-start;\">Search Spotify</button>" +
+      "<div class=\"mass-not-installed\" id=\"mass-not-installed\">" +
+      "<span title=\"Music Assistant isn't set up yet. Playback on speakers needs it.\">Speaker playback needs Music Assistant</span>" +
+      "<a class=\"btn btn-add btn-small\" href=\"/config/integrations/dashboard/add?domain=music_assistant\" target=\"_top\">Add</a>" +
+      "</div>" +
       "<div class=\"spotify-results\" id=\"spotify-results\"></div>" +
       "</div>" +
       "<div class=\"dialog-error\" id=\"dialog-error\"></div>" +
+      "</div>" +
       "<div class=\"dialog-actions\">" +
       "<button class=\"btn btn-cancel btn-delete-outline\" id=\"dialog-delete\">Delete</button>" +
       "<button type=\"button\" class=\"btn btn-to-collection\" id=\"dialog-to-collection\" aria-label=\"Add this record to your collection\"><ha-icon icon=\"mdi:check-circle-outline\"></ha-icon><span>Add to Collection</span></button>" +
@@ -965,6 +1002,9 @@ class VinylCollectionCard extends HTMLElement {
     });
 
     root.querySelector("#spotify-search-btn").addEventListener("click", () => this._doSpotifySearch());
+    root.querySelector("#spotify-play-btn").addEventListener("click", () => {
+      if (this._modalRecord && this._modalRecord.record_id) this._openPlayPicker(this._modalRecord);
+    });
 
     root.querySelector("#play-picker-cancel").addEventListener("click", () => this._closePlayPicker());
     root.querySelector("#play-picker-close-x").addEventListener("click", () => this._closePlayPicker());
@@ -1021,7 +1061,7 @@ class VinylCollectionCard extends HTMLElement {
       if (this._isMultiUser()) {
         ownerSection.style.display = "block";
         const ownedBy = r.owned_by || [];
-        ownerChips.innerHTML = persons.map(p => this._personChipHTML(p, ownedBy.includes(p.id), 36)).join("");
+        ownerChips.innerHTML = persons.map(p => this._personChipHTML(p, ownedBy.includes(p.id), 32)).join("");
         ownerChips.querySelectorAll(".person-chip").forEach(chip => {
           chip.addEventListener("click", () => chip.classList.toggle("selected"));
         });
@@ -1032,18 +1072,14 @@ class VinylCollectionCard extends HTMLElement {
 
     this._setChipActive(root.querySelector("#toggle-wishlist"), !!r.is_wishlist);
     this._setChipActive(root.querySelector("#toggle-next-buy"), !!r.is_next_buy);
-    // New records choose Wish List with the toggle. Existing wish list records
-    // show a Wish List pill (with Next Buy beside it) at the top of the modal
-    // and an "Add to Collection" button instead. Owned records get neither:
-    // they can't go back on the wish list.
+    // New records choose Wish List (and Next Buy) with the switches. Existing
+    // wish list records show a status-only Wish List pill beside the title, the
+    // Next Buy switch in the body and an "Add to Collection" button. Owned
+    // records get none of these: they can't go back on the wish list.
     const editingWishlist = isEdit && !!r.is_wishlist;
-    const modalStatus = root.querySelector("#modal-status");
-    const toggleRow = root.querySelector("#toggle-row");
-    const nextBuyChip = root.querySelector("#toggle-next-buy");
-    if (editingWishlist) modalStatus.appendChild(nextBuyChip);
-    else toggleRow.appendChild(nextBuyChip);
-    modalStatus.style.display = editingWishlist ? "flex" : "none";
-    toggleRow.style.display = isEdit ? "none" : "flex";
+    root.querySelector("#wishlist-pill").style.display = editingWishlist ? "inline-flex" : "none";
+    root.querySelector("#toggle-wishlist").style.display = isEdit ? "none" : "inline-flex";
+    root.querySelector("#toggle-row").style.display = (isEdit && !editingWishlist) ? "none" : "flex";
     root.querySelector("#dialog-to-collection").style.display = editingWishlist ? "inline-flex" : "none";
     this._updateNextBuyVisibility();
     root.querySelector("#f-artist").value = r.artist || "";
@@ -1074,26 +1110,16 @@ class VinylCollectionCard extends HTMLElement {
     const spotifySection = root.querySelector("#spotify-section");
     const spotifyDisabledNotice = root.querySelector("#spotify-disabled-notice");
     const spotifyNotInstalled = root.querySelector("#spotify-not-installed");
-    const massNotInstalled = root.querySelector("#mass-not-installed");
     const spotifyInstalled = this._hasSpotifyIntegration();
     if (spotifyNotInstalled) spotifyNotInstalled.style.display = !spotifyInstalled ? "flex" : "none";
     if (spotifyDisabledNotice) spotifyDisabledNotice.style.display = (spotifyInstalled && !this._spotifyEnabled) ? "block" : "none";
     if (spotifySection) spotifySection.style.display = (spotifyInstalled && this._spotifyEnabled) ? "flex" : "none";
-    if (massNotInstalled) massNotInstalled.style.display = !this._hasMusicAssistant() ? "flex" : "none";
 
     this._spotifyResults = [];
     this._spotifyError = null;
     this._renderSpotifyResults();
 
-    const spotifySaved = root.querySelector("#spotify-saved");
-    if (spotifySaved) {
-      if (r.spotify_uri) {
-        this._showSpotifyLinked(root);
-      } else {
-        spotifySaved.innerHTML = "";
-        spotifySaved.style.display = "none";
-      }
-    }
+    this._showSpotifyLinked(root);
 
     this._renderCoverPreview();
     this._setSaving(false);
@@ -1102,6 +1128,7 @@ class VinylCollectionCard extends HTMLElement {
 
   _setChipActive(btn, active) {
     btn.classList.toggle("active", active);
+    btn.setAttribute("aria-checked", active ? "true" : "false");
     const icon = btn.querySelector("ha-icon");
     if (icon) icon.setAttribute("icon", active ? btn.dataset.iconOn : btn.dataset.iconOff);
   }
@@ -1512,23 +1539,21 @@ class VinylCollectionCard extends HTMLElement {
     this._showSpotifyLinked(root);
   }
 
+  // One-line Spotify status in the record modal: linked or not, a Play button
+  // for a saved link, and the search button.
   _showSpotifyLinked(root) {
-    const saved = root || this.shadowRoot;
-    const el = saved.querySelector("#spotify-saved");
-    if (el) {
-      el.innerHTML = "<ha-icon icon=\"mdi:spotify\" style=\"color:#1DB954;flex-shrink:0;\"></ha-icon>" +
-        "<span style=\"flex:1;\">This record has been linked to Spotify. Playback enabled.</span>";
-      const rec = this._modalRecord;
-      if (rec && rec.record_id && rec.spotify_uri) {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "btn btn-spotify";
-        b.textContent = "Play";
-        b.addEventListener("click", () => this._openPlayPicker(rec));
-        el.appendChild(b);
-      }
-      el.style.display = "flex";
-    }
+    root = root || this.shadowRoot;
+    const status = root.querySelector("#spotify-status");
+    if (!status) return;
+    const linked = !!root.querySelector("#f-spotify-uri").value;
+    const rec = this._modalRecord;
+    status.textContent = linked ? "Spotify · Linked" : "Spotify · Not linked";
+    status.classList.toggle("linked", linked);
+    root.querySelector("#spotify-play-btn").style.display =
+      (linked && rec && rec.record_id && rec.spotify_uri) ? "inline-flex" : "none";
+    root.querySelector("#spotify-search-btn").textContent = linked ? "Change" : "Search Spotify";
+    // Only a linked record can be played, so only then say Music Assistant is missing.
+    root.querySelector("#mass-not-installed").style.display = (linked && !this._hasMusicAssistant()) ? "flex" : "none";
   }
 
   _openPlayPicker(record) {

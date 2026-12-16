@@ -63,9 +63,9 @@ During setup and via **Settings → Devices & Services → Vinyl Collection → 
 2. Optionally search Discogs to auto-fill fields — each result has a **Tracks** button that fetches the full tracklist so you can confirm you have the right album or pressing before selecting it
 3. Select a result to populate artist, album, year, label, catalog number, and cover art
 4. Fill in or adjust artist, album, year, genre, and rating
-5. Toggle **Wish List** if this is a record you want but don't yet own, and **Next Buy** if it's the one you're planning to buy next
+5. Switch on **Wish List** if this is a record you want but don't yet own, and **Next Buy** (shown once Wish List is on) if it's the one you're planning to buy next
 6. If multiple HA People are configured, tap profile pictures under **Owner** to attribute the record
-7. If Spotify is enabled, click **Search Spotify** to link the record — this enables the play button in the table
+7. If Spotify is enabled, click **Search Spotify** to link the record — this enables the play button in the table. Once linked, the Spotify line in the record window shows **Play** and **Change**
 8. Click **Add to Collection**
 
 ### Viewing a tracklist
@@ -82,7 +82,9 @@ Records added by hand (or whose old Discogs ID couldn't be matched) aren't linke
 
 The card has two tabs — **Collection** and **Wish List**. Records marked as wish list items appear only in the Wish List tab, keeping your owned records separate from ones you're looking for.
 
-When adding a new record, use the **Wish List** toggle to put it on the wish list. Editing a wish list record shows a **Wish List** label at the top of the edit window, with the **Next Buy** toggle beside it, and an **Add to Collection** button: it saves any changes you made and moves the record into your collection. Wish list rows (and the three-dot menu on mobile) have quick actions to toggle **Next Buy** and **Add to Collection** without opening the record, and the duplicate notice has the same **Add to Collection** button when you re-add a wish list record. Once a record is in your collection it can't be put back on the wish list, and any **Next Buy** flag is cleared automatically.
+When adding a new record, use the **Wish List** toggle to put it on the wish list. Editing a wish list record shows a small **Wish List** pill beside the window title, a **Next Buy** switch next to the other fields (saved with **Save Changes**), and an **Add to Collection** button: it saves any changes you made and moves the record into your collection. Wish list rows (and the three-dot menu on mobile) have quick actions to toggle **Next Buy** and **Add to Collection** without opening the record, and the duplicate notice has the same **Add to Collection** button when you re-add a wish list record. Once a record is in your collection it can't be put back on the wish list, and any **Next Buy** flag is cleared automatically.
+
+The add and edit window is sized to fit without scrolling on phones (down to 360×640, portrait or landscape), tablets and desktops. On very small screens, with a large system font or with the on-screen keyboard open, the title and the action buttons stay in place and the fields scroll between them.
 
 ### Playing a record
 

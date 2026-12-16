@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +48,7 @@ from .const import (
     SERVICE_GET_DISCOGS_TRACKS,
     SERVICE_IMPORT_DISCOGS_COLLECTION,
     SERVICE_LOOKUP_DISCOGS,
+    SERVICE_RECOVER_DISCOGS_TRACKS,
     SERVICE_REMOVE_RECORD,
     SERVICE_SEARCH,
     SERVICE_UPDATE_RECORD,
@@ -73,6 +75,7 @@ GET_DISCOGS_TRACKS_SCHEMA = vol.Schema({
     vol.Required(ATTR_DISCOGS_ID): cv.string,
     vol.Optional("resource_type", default="release"): cv.string,
 })
+RECOVER_DISCOGS_TRACKS_SCHEMA = vol.Schema({vol.Required(ATTR_RECORD_ID): cv.string})
 IMPORT_DISCOGS_COLLECTION_SCHEMA = vol.Schema({})
 
 
@@ -233,6 +236,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 SERVICE_SEARCH,
                 SERVICE_LOOKUP_DISCOGS,
                 SERVICE_GET_DISCOGS_TRACKS,
+                SERVICE_RECOVER_DISCOGS_TRACKS,
                 SERVICE_GET_CONFIG,
                 SERVICE_IMPORT_DISCOGS_COLLECTION,
             ):
@@ -410,6 +414,51 @@ async def async_import_discogs_collection(
         "skipped_invalid": skipped_invalid,
         "total_found": total_found,
     }
+
+
+def _parse_discogs_tracks(data: dict[str, Any]) -> list[dict[str, str]]:
+    """Return the real tracks (no headings or index entries) from a Discogs release/master."""
+    return [
+        {"position": t.get("position", ""), "title": t.get("title", ""), "duration": t.get("duration", "")}
+        for t in data.get("tracklist", [])
+        if t.get("type_", "track") == "track"
+    ]
+
+
+_DISCOGS_NAME_SUFFIX = re.compile(r"\s*\(\d+\)\s*$")
+_NON_WORD = re.compile(r"[\W_]+")
+
+
+def _normalise_name(value: Any) -> str:
+    """Normalise an artist or album name for matching.
+
+    Ignores case, punctuation and surrounding/repeated whitespace, plus the
+    numeric suffix Discogs adds to tell same-named artists apart, e.g.
+    "Nirvana (2)" - records imported from Discogs keep that suffix.
+    """
+    text = _DISCOGS_NAME_SUFFIX.sub("", str(value or "").strip())
+    return " ".join(_NON_WORD.sub(" ", text.casefold()).split())
+
+
+def _discogs_entry_matches(data: dict[str, Any], artist: str, album: str) -> bool:
+    """Return True if a Discogs release/master is the given artist and album.
+
+    The record's artist may be just the first credited artist (how the
+    collection import stores it) or the full credit joined the way Discogs
+    displays it (how search results store it), so either is accepted.
+    """
+    if _normalise_name(data.get("title")) != _normalise_name(album):
+        return False
+    wanted = _normalise_name(artist)
+    if not wanted:
+        return False
+    artists = data.get("artists") or []
+    names = [_normalise_name(a.get("name")) for a in artists]
+    full_credit = " ".join(
+        f"{_DISCOGS_NAME_SUFFIX.sub('', a.get('name') or '')} {a.get('join') or ''}"
+        for a in artists
+    )
+    return wanted in names[:1] or wanted == _normalise_name(full_credit)
 
 
 def _register_services(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -616,16 +665,95 @@ def _register_services(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 data = await resp.json()
         except aiohttp.ClientError as err:
             raise HomeAssistantError(f"Failed to reach Discogs API: {err}") from err
-        tracks = [
-            {"position": t.get("position", ""), "title": t.get("title", ""), "duration": t.get("duration", "")}
-            for t in data.get("tracklist", [])
-            if t.get("type_", "track") == "track"
-        ]
+        tracks = _parse_discogs_tracks(data)
         return {"tracks": tracks, "count": len(tracks)}
 
     hass.services.async_register(
         DOMAIN, SERVICE_GET_DISCOGS_TRACKS, handle_get_discogs_tracks,
         schema=GET_DISCOGS_TRACKS_SCHEMA, supports_response=SupportsResponse.ONLY,
+    )
+
+    async def handle_recover_discogs_tracks(call: ServiceCall) -> ServiceResponse:
+        """Work out a stored record's Discogs type from its ID, and save its tracks.
+
+        Records added before tracklist support have a discogs_id but no
+        discogs_resource_type. Release and master IDs are separate sequences
+        that collide, so the ID alone can't say which one it is: fetch both
+        and keep the one whose artist and album match the record. Only an
+        unambiguous match is saved; anything else returns found=False and
+        leaves the record untouched.
+        """
+        if not _is_discogs_enabled(entry):
+            raise HomeAssistantError("Discogs integration is disabled")
+        record_id = call.data[ATTR_RECORD_ID]
+        record = _store().records.get(record_id)
+        if record is None:
+            raise HomeAssistantError(f"Record not found: {record_id}")
+        discogs_id = record.get(ATTR_DISCOGS_ID)
+        if not discogs_id:
+            raise HomeAssistantError("Record has no Discogs ID")
+
+        existing_type = record.get(ATTR_DISCOGS_RESOURCE_TYPE)
+        if existing_type and record.get(ATTR_TRACKS):
+            # Already recovered (e.g. by another open tab) - no Discogs calls.
+            return {
+                "found": True,
+                "resource_type": existing_type,
+                "tracks": record[ATTR_TRACKS],
+                "count": len(record[ATTR_TRACKS]),
+            }
+        if existing_type:
+            raise HomeAssistantError(
+                "Record already has a Discogs resource type - use get_discogs_tracks"
+            )
+
+        token = _get_discogs_token(entry)
+        headers = {"User-Agent": DISCOGS_USER_AGENT}
+        if token:
+            headers["Authorization"] = f"Discogs token={token}"
+        session = async_get_clientsession(hass)
+
+        matches: list[tuple[str, dict[str, Any]]] = []
+        for resource_type, url in (
+            ("release", DISCOGS_RELEASE_URL),
+            ("master", DISCOGS_MASTER_URL),
+        ):
+            try:
+                async with session.get(
+                    url.format(discogs_id),
+                    headers=headers,
+                    timeout=aiohttp.ClientTimeout(total=10),
+                ) as resp:
+                    if resp.status == 404:
+                        continue  # no such release/master - not an error
+                    if resp.status != 200:
+                        raise HomeAssistantError(f"Discogs API returned status {resp.status}")
+                    data = await resp.json()
+            except aiohttp.ClientError as err:
+                raise HomeAssistantError(f"Failed to reach Discogs API: {err}") from err
+            if _discogs_entry_matches(data, record.get(ATTR_ARTIST, ""), record.get(ATTR_ALBUM, "")):
+                matches.append((resource_type, data))
+
+        if len(matches) != 1:
+            return {
+                "found": False,
+                "reason": "no_match" if not matches else "ambiguous",
+                "tracks": [],
+                "count": 0,
+            }
+
+        resource_type, data = matches[0]
+        tracks = _parse_discogs_tracks(data)
+        updated = await _store().async_update_record(
+            record_id, {ATTR_DISCOGS_RESOURCE_TYPE: resource_type, ATTR_TRACKS: tracks}
+        )
+        hass.bus.async_fire(EVENT_RECORD_UPDATED, {"record": updated})
+        _refresh_sensors(hass)
+        return {"found": True, "resource_type": resource_type, "tracks": tracks, "count": len(tracks)}
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_RECOVER_DISCOGS_TRACKS, handle_recover_discogs_tracks,
+        schema=RECOVER_DISCOGS_TRACKS_SCHEMA, supports_response=SupportsResponse.ONLY,
     )
 
     async def handle_import_discogs_collection(call: ServiceCall) -> ServiceResponse:

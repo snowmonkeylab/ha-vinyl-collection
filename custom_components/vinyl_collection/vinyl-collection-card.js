@@ -93,7 +93,7 @@ class VinylCollectionCard extends HTMLElement {
       this._hasDiscogsToken = r.response.has_discogs_token === true;
       this._discogsEnabled = r.response.discogs_enabled === true;
       this._spotifyEnabled = r.response.spotify_enabled === true;
-    } catch (e) {
+    } catch (_) {
       this._hasDiscogsToken = false;
       this._discogsEnabled = false;
       this._spotifyEnabled = true;
@@ -121,7 +121,7 @@ class VinylCollectionCard extends HTMLElement {
     try {
       const r = await this._call("search", { query });
       this._records = r.response.results || [];
-    } catch (e) {
+    } catch (_) {
       this._records = [];
     }
     this._setLoading(false);
@@ -197,7 +197,7 @@ class VinylCollectionCard extends HTMLElement {
       this._closeDialog();
       const q = this.shadowRoot.querySelector("#search-input").value;
       await this._search(q);
-    } catch (e) {
+    } catch (_) {
       this._closeDeleteDialog();
     }
     if (btn) { btn.disabled = false; btn.style.opacity = "1"; }
@@ -321,7 +321,7 @@ class VinylCollectionCard extends HTMLElement {
     try {
       const r = await this._call("lookup_discogs", { query });
       this._discogsResults = r.response.results || [];
-    } catch (e) {
+    } catch (_) {
       this._discogsResults = [];
     }
 
@@ -1751,13 +1751,13 @@ class VinylCollectionCard extends HTMLElement {
 
     const input = body.querySelector(".link-search-input");
     const results = body.querySelector(".link-results");
-    const run = () => this._linkSearch(record, body, results, input.value.trim(), isActive, head);
+    const run = () => this._linkSearch(record, body, results, input.value.trim(), isActive);
     body.querySelector(".link-search-btn").addEventListener("click", run);
     input.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); run(); } });
     run();
   }
 
-  async _linkSearch(record, body, container, query, isActive, head) {
+  async _linkSearch(record, body, container, query, isActive) {
     const status = (html, spinner) =>
       "<div class=\"link-status\">" +
       (spinner ? "<div class=\"spinner\" style=\"width:16px;height:16px;border-width:2px;\"></div>" : "") +
@@ -1804,11 +1804,11 @@ class VinylCollectionCard extends HTMLElement {
     ).join("");
     container.querySelectorAll(".discogs-result").forEach(el => {
       el.addEventListener("click", () =>
-        this._linkRecord(record, results[parseInt(el.dataset.index)], body, container, isActive, head));
+        this._linkRecord(record, results[parseInt(el.dataset.index)], body, container, isActive));
     });
   }
 
-  async _linkRecord(record, result, body, container, isActive, head) {
+  async _linkRecord(record, result, body, container, isActive) {
     this._linkSearchToken = (this._linkSearchToken || 0) + 1;  // drop any in-flight search
     container.innerHTML = "<div class=\"link-status\"><div class=\"spinner\" style=\"width:16px;height:16px;border-width:2px;\"></div>Linking to Discogs...</div>";
     let resp;

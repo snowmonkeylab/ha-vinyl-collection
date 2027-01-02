@@ -1,3 +1,7 @@
 __pycache__/
 .pytest_cache/
 .venv/
+node_modules/
+# Share the project's Claude Code hooks, keep personal permissions local
+!.claude/settings.json
+.claude/settings.local.json

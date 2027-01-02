@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/biome-lint.mjs\"",
+            "timeout": 30,
+            "statusMessage": "Linting with Biome..."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+#!/bin/sh
+# Lint staged JS with Biome. Errors block the commit; `npm run lint` also shows warnings.
+# Enabled by `npm install`, which points core.hooksPath at this folder.
+
+if git diff --cached --quiet --diff-filter=ACMR -- '*.js'; then
+  exit 0
+fi
+
+biome=./node_modules/.bin/biome
+if [ ! -x "$biome" ]; then
+  echo "pre-commit: Biome is not installed. Run: npm install" >&2
+  exit 1
+fi
+
+exec "$biome" lint --staged --diagnostic-level=error --no-errors-on-unmatched

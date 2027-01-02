@@ -892,7 +892,7 @@ class VinylCollectionCard extends HTMLElement {
       tab.addEventListener("click", () => {
         this._activeTab = tab.dataset.tab;
         this._resetPage();
-        root.querySelectorAll(".tab").forEach(t => t.classList.toggle("active", t.dataset.tab === this._activeTab));
+        root.querySelectorAll(".tab").forEach(t => { t.classList.toggle("active", t.dataset.tab === this._activeTab); });
         this._renderTable();
       });
     });
@@ -1766,7 +1766,8 @@ class VinylCollectionCard extends HTMLElement {
       container.innerHTML = status("Enter an artist and album to search for.");
       return;
     }
-    const searchToken = (this._linkSearchToken = (this._linkSearchToken || 0) + 1);
+    const searchToken = (this._linkSearchToken || 0) + 1;
+    this._linkSearchToken = searchToken;
     const current = () => isActive() && searchToken === this._linkSearchToken;
     container.innerHTML = status("Searching Discogs...", true);
 

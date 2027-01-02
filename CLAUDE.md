@@ -24,6 +24,18 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements_test.txt
 .venv/bin/pytest -q
 ```
 
+```bash
+npm install     # installs Biome and turns on the pre-commit hook
+npm run lint    # lint the card, including warnings
+```
+
+The pre-commit hook (`.githooks/pre-commit`) runs Biome on staged JS and blocks the
+commit on lint errors. Fix the error; don't bypass the hook with `--no-verify`. Biome
+is lint-only here: its formatter is off. `package.json` is dev tooling, not a build step.
+
+`.claude/hooks/biome-lint.mjs` is a Claude Code `PostToolUse` hook that runs the same lint
+after each Edit or Write of a JS file. It is registered in `.claude/settings.json`.
+
 CI (`.github/workflows/`) runs pytest on Python 3.13, plus hassfest and the HACS
 validator on every push and PR.
 

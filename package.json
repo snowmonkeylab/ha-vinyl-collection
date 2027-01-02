@@ -1,0 +1,12 @@
+{
+  "name": "ha-vinyl-collection",
+  "private": true,
+  "description": "Development tooling only. The integration has no build step.",
+  "scripts": {
+    "lint": "biome lint",
+    "prepare": "git config core.hooksPath .githooks"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12"
+  }
+}
